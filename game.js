@@ -103,7 +103,7 @@
       addGas({owner:unit,team:unit.team,x:unit.x,y:unit.y,dx:direction.dx,dy:direction.dy,age:0,range:230,halfAngle:Math.PI/6,entered:new Set(),tick:0});
       unit.shot=.7;unit.animation='photon';unit.animationTime=.3;return;
     }
-    const boost=!hostile&&unit.buff>0, direction=hostile?unit:aim(unit,targets);if(!hostile)sound(0);bullets.push({owner:unit,team:unit.team,curie:!hostile&&char==='curie',boost,x:unit.x+direction.dx*(unit.r+5),y:unit.y+direction.dy*(unit.r+5),dx:direction.dx,dy:direction.dy,speed:hostile?300:config.shotSpeed*(boost?1.2:1),damage:hostile?10:config.shotDamage*(boost?1.15:1),hostile,life:2.2});unit.shot=hostile?1.05:config.shotInterval*(boost?.8:1);if(!hostile&&unit.animation!=='punch'){unit.animation='photon';unit.animationTime=.3;}}
+    const boost=!hostile&&unit.buff>0, direction=hostile?unit:aim(unit,targets);if(!hostile)sound(0);bullets.push({owner:unit,team:unit.team,curie:!hostile&&char==='curie',boost,x:unit.x+direction.dx*(unit.r+5),y:unit.y+direction.dy*(unit.r+5),dx:direction.dx,dy:direction.dy,speed:hostile?300:config.shotSpeed*(boost?1.2:1),damage:hostile?10:Math.ceil(config.shotDamage*(boost?1.3:1)),hostile,life:2.2});unit.shot=hostile?1.05:config.shotInterval*(boost?.8:1);if(!hostile&&unit.animation!=='punch'){unit.animation='photon';unit.animationTime=.3;}}
   function gasDamage(attacker,target){
     const damage=20;
     applyDamage(target,damage,false,1,false);
@@ -485,7 +485,7 @@
   const by=id=>document.getElementById(id);
   const sceneOn=by('sceneOn'),motionOn=by('motionOn'),audioOn=by('audioOn');
   let intro=0;
-  const art=new Image();art.src='assets/einstein-cover.png';const curieArt=new Image();curieArt.src='assets/models/marie-curie-prototype-preview.png';
+  const art=new Image();art.src='assets/einstein-cover.png';const curieArt=new Image();curieArt.src='assets/marie-curie-cutin.png';
   const base=['KeyW','KeyA','KeyS','KeyD','Numpad7','Numpad8','Numpad9','Numpad6'];
   const names=['위','왼쪽','아래','오른쪽','광양자','특수 상대성 이론','공간 왜곡','E=mc²'];
   const keyName=k=>k.replace(/^Key|^Digit/,'').replace('Numpad','Num ').replace('Arrow','');
@@ -689,7 +689,7 @@
     const cutArt=selectedCharacter==='curie'?curieArt:art;
     if(cutArt.naturalWidth){
       const z=motionOn.checked?1+t*.12:1;
-      if(selectedCharacter==='curie')ctx.drawImage(cutArt,440,25,510*z,510*z);else ctx.drawImage(cutArt,740*(1-z),66,960*z,540*z);
+      if(selectedCharacter==='curie')ctx.drawImage(cutArt,740*(1-z),66,960*z,540*z);else ctx.drawImage(cutArt,740*(1-z),66,960*z,540*z);
     }
     const g=ctx.createLinearGradient(0,0,630,0);g.addColorStop(0,'#001327');g.addColorStop(1,'#00132700');
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
