@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+*.pyc
+*.blend
+*.blend1
+.DS_Store
+Thumbs.db
+
+# Private audio continuation files
+*.dat
