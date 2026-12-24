@@ -27,7 +27,7 @@
 <div id="lobby-connect">
   <div class="lobby-modes"><button type="button" class="mode-btn active" data-mode="1v1">1 대 1</button><button type="button" class="mode-btn" data-mode="3v3">3 대 3</button></div>
   <div class="lobby-join"><input type="text" id="roomCode" maxlength="8" placeholder="방 코드 (예: LAB01)"><button type="button" id="joinRoom">입장</button><button type="button" id="createRoom">방 만들기</button></div>
-  <details id="sb-details"><summary>Supabase 연결 설정 (무료 키 입력)</summary>
+  <details id="sb-details" hidden><summary>Supabase 연결 설정</summary>
     <label>Project URL <input type="text" id="sbUrl" placeholder="https://xxxx.supabase.co"></label>
     <label>Anon Key <input type="text" id="sbKey" placeholder="eyJhbGciOi..."></label>
     <button type="button" id="sbSave">연결 정보 저장</button>
