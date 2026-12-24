@@ -9,7 +9,7 @@
   const title = document.querySelector('#title-screen');
   document.querySelector('#start-game').onclick = () => { title.classList.add('closed'); document.querySelector('main').inert=false; reset(); }; 
   const walls = [{x:350,y:130,w:42,h:155},{x:568,y:315,w:42,h:155},{x:455,y:255,w:50,h:90}];
-  const config = {hp:100, speed:180, shotSpeed:490, shotDamage:10, shotInterval:.42, buffDuration:4, buffCooldown:12, fieldDuration:3, fieldCooldown:14, ultimateCharge:10, punchDamage:90, punchRange:680, punchWindup:1};
+  const config = {hp:1000, speed:180, shotSpeed:490, shotDamage:25, shotInterval:.42, buffDuration:4, buffCooldown:12, fieldDuration:3, fieldCooldown:14, ultimateCharge:10, punchDamage:225, punchRange:680, punchWindup:1};
   let selectedCharacter="einstein",onlineMode=false,matchMode='1v1',units=[],punches=[];
   let player, enemy, bullets, fields, gases, punch, particles, ended, last, elapsed;
   const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
@@ -103,9 +103,9 @@
       addGas({owner:unit,team:unit.team,x:unit.x,y:unit.y,dx:direction.dx,dy:direction.dy,age:0,range:230,halfAngle:Math.PI/6,entered:new Set(),tick:0});
       unit.shot=.7;unit.animation='photon';unit.animationTime=.3;return;
     }
-    const boost=!hostile&&unit.buff>0, direction=hostile?unit:aim(unit,targets);if(!hostile)sound(0);bullets.push({owner:unit,team:unit.team,curie:!hostile&&char==='curie',boost,x:unit.x+direction.dx*(unit.r+5),y:unit.y+direction.dy*(unit.r+5),dx:direction.dx,dy:direction.dy,speed:hostile?300:config.shotSpeed*(boost?1.2:1),damage:hostile?4:config.shotDamage*(boost?1.15:1),hostile,life:2.2});unit.shot=hostile?1.05:config.shotInterval*(boost?.8:1);if(!hostile&&unit.animation!=='punch'){unit.animation='photon';unit.animationTime=.3;}}
+    const boost=!hostile&&unit.buff>0, direction=hostile?unit:aim(unit,targets);if(!hostile)sound(0);bullets.push({owner:unit,team:unit.team,curie:!hostile&&char==='curie',boost,x:unit.x+direction.dx*(unit.r+5),y:unit.y+direction.dy*(unit.r+5),dx:direction.dx,dy:direction.dy,speed:hostile?300:config.shotSpeed*(boost?1.2:1),damage:hostile?10:config.shotDamage*(boost?1.15:1),hostile,life:2.2});unit.shot=hostile?1.05:config.shotInterval*(boost?.8:1);if(!hostile&&unit.animation!=='punch'){unit.animation='photon';unit.animationTime=.3;}}
   function gasDamage(attacker,target){
-    const damage=8;
+    const damage=20;
     applyDamage(target,damage,false,1,false);
     if(attacker)attacker.energy=clamp(attacker.energy+config.ultimateCharge,0,100);
     burst(target.x,target.y,'#9bff76');
@@ -120,7 +120,7 @@
   function curieAction(unit,code){
     const targets=enemiesOf(unit);
     if(code==='Numpad8'){if(unit.buffCd<=0){unit.buffCd=8;unit.cast='field';unit.castAt=elapsed;sound(0);addGas({owner:unit,team:unit.team,x:unit.x,y:unit.y,dx:1,dy:0,age:0,range:300,halfAngle:Math.PI,circle:true,entered:new Set(),tick:0});return true;}return false;}
-    if(code==='Numpad9'){if(unit.fieldCd<=0){unit.fieldCd=10;unit.cast='field';unit.castAt=elapsed;const target=aim(unit,targets).target;if(target&&Math.hypot(target.x-unit.x,target.y-unit.y)<500&&visibleFrom(unit.x,unit.y,target))detonate(target,14);return true;}return false;}
+    if(code==='Numpad9'){if(unit.fieldCd<=0){unit.fieldCd=10;unit.cast='field';unit.castAt=elapsed;const target=aim(unit,targets).target;if(target&&Math.hypot(target.x-unit.x,target.y-unit.y)<500&&visibleFrom(unit.x,unit.y,target))detonate(target,35);return true;}return false;}
     if(code==='Numpad6'){if(unit.energy>=100&&!unit.pendingCurie){unit.energy=0;unit.cast='boost';unit.castAt=elapsed;unit.pendingCurie=true;if(unit===player){pendingCurie=true;intro=sceneOn.checked?1.15:0;if(!intro)releaseCurie(unit);}else{releaseCurie(unit);}return true;}return false;}
     return false;
   }
@@ -130,7 +130,7 @@
     for(const t of enemiesOf(unit)){
       if(Math.hypot(t.x-unit.x,t.y-unit.y)<360){
         if(canResolveDamage())t.marks=Math.min(10,t.marks+2);
-        detonate(t,22,true);
+        detonate(t,55,true);
       }
     }
   }
@@ -250,12 +250,12 @@
       ctx.clearRect(0,0,W,H);ctx.drawImage(window.battle3D.canvas,0,0,W,H);
       for(const unit of units){
         if(unit.hp<=0)continue;
-        const max=unit.maxHp||100,color=unit.team===player.team?'#69e8e3':'#ff8077',label=unit.isPlayer?(nickname==='아인슈타인'&&selectedCharacter==='curie'?'마리 퀴리':nickname):(unit.name||'상대');
+        const max=unit.maxHp||config.hp,color=unit.team===player.team?'#69e8e3':'#ff8077',label=unit.isPlayer?(nickname==='아인슈타인'&&selectedCharacter==='curie'?'마리 퀴리':nickname):(unit.name||'상대');
         const pos=window.battle3D.project(unit);ctx.textAlign='center';ctx.font='bold 12px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#10232b';ctx.strokeText(label,pos.x,pos.y-10);ctx.fillStyle='#fff';ctx.fillText(label,pos.x,pos.y-10);ctx.fillStyle='#152d37';ctx.fillRect(pos.x-27,pos.y-4,54,6);ctx.fillStyle=color;ctx.fillRect(pos.x-26,pos.y-3,52*Math.max(0,unit.hp)/max,4);if(unit.marks){ctx.fillStyle='#a4ff6a';ctx.font='bold 14px sans-serif';ctx.fillText('☢ '+unit.marks+'/10',pos.x,pos.y-24);}ctx.textAlign='left';
       }
       const target=aim(player,enemiesOf(player)).target;
       window.battle3D.setTarget(target);
-      ui.hp.textContent=`${Math.max(0,Math.ceil(player.hp))} / 100`;ui.hpbar.style.width=`${Math.max(0,player.hp)}%`;ui.energy.textContent=`${Math.floor(player.energy)}%`;ui.energybar.style.width=`${player.energy}%`;ui.basic.textContent=player.shot>0?`${player.shot.toFixed(1)}초`:'준비';ui.buff.textContent=player.buff>0?`강화 ${player.buff.toFixed(1)}초`:player.buffCd>0?`${player.buffCd.toFixed(1)}초`:'준비';ui.field.textContent=player.fieldCd>0?`${player.fieldCd.toFixed(1)}초`:'준비';ui.ultimate.textContent=player.energy>=100?'사용 가능':'충전 중';
+      ui.hp.textContent=`${Math.max(0,Math.ceil(player.hp))} / ${player.maxHp}`;ui.hpbar.style.width=`${100*Math.max(0,player.hp)/player.maxHp}%`;ui.energy.textContent=`${Math.floor(player.energy)}%`;ui.energybar.style.width=`${player.energy}%`;ui.basic.textContent=player.shot>0?`${player.shot.toFixed(1)}초`:'준비';ui.buff.textContent=player.buff>0?`강화 ${player.buff.toFixed(1)}초`:player.buffCd>0?`${player.buffCd.toFixed(1)}초`:'준비';ui.field.textContent=player.fieldCd>0?`${player.fieldCd.toFixed(1)}초`:'준비';ui.ultimate.textContent=player.energy>=100?'사용 가능':'충전 중';
       return;
     }
     const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#78bfdb');sky.addColorStop(.55,'#b5d6d4');sky.addColorStop(1,'#436d83');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
@@ -270,13 +270,13 @@
     for(const b of bullets){ctx.beginPath();ctx.fillStyle=b.hostile?'#ff9b83':'#a8f4ff';ctx.shadowBlur=14;ctx.shadowColor=ctx.fillStyle;ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}
     function character(u,isPlayer){
       const moving=isPlayer?Math.min(1,Math.hypot(u.vx,u.vy)/config.speed):1, phase=isPlayer?u.walk:elapsed*7, bob=Math.sin(phase*2)*2*moving;
-      if(isPlayer){const name=u.animation||(moving>.12?'run':'idle'),direction=(Math.round(Math.atan2(u.dy,u.dx)/(Math.PI/4))+8)%8,frames=motionFrames[name][direction],duration=name==='punch'?.63:.3;let index=u.animation?Math.min(frames.length-1,Math.floor((1-u.animationTime/duration)*frames.length)):Math.floor((name==='run'?u.walk*.8:elapsed*2)%frames.length);const sprite=frames[index];if(sprite&&sprite.complete&&sprite.naturalWidth){ctx.save();ctx.translate(u.x,u.y);ctx.fillStyle='rgba(9,22,28,.4)';ctx.beginPath();ctx.ellipse(0,16,25,10,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#7df5ff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,15,25,10,0,0,Math.PI*2);ctx.stroke();ctx.drawImage(sprite,-58,-87,116,116);ctx.restore();ctx.strokeStyle='#a6f7ff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(u.x+u.dx*20,u.y+u.dy*20);ctx.lineTo(u.x+u.dx*32,u.y+u.dy*32);ctx.stroke();ctx.fillStyle='#182a36';ctx.fillRect(u.x-25,u.y-70,50,6);ctx.fillStyle='#61e6e5';ctx.fillRect(u.x-25,u.y-70,50*Math.max(0,u.hp)/100,6);if(u.buff>0){ctx.strokeStyle='#b4faff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,30,0,Math.PI*2);ctx.stroke();}return;}}
+      if(isPlayer){const name=u.animation||(moving>.12?'run':'idle'),direction=(Math.round(Math.atan2(u.dy,u.dx)/(Math.PI/4))+8)%8,frames=motionFrames[name][direction],duration=name==='punch'?.63:.3;let index=u.animation?Math.min(frames.length-1,Math.floor((1-u.animationTime/duration)*frames.length)):Math.floor((name==='run'?u.walk*.8:elapsed*2)%frames.length);const sprite=frames[index];if(sprite&&sprite.complete&&sprite.naturalWidth){ctx.save();ctx.translate(u.x,u.y);ctx.fillStyle='rgba(9,22,28,.4)';ctx.beginPath();ctx.ellipse(0,16,25,10,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#7df5ff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,15,25,10,0,0,Math.PI*2);ctx.stroke();ctx.drawImage(sprite,-58,-87,116,116);ctx.restore();ctx.strokeStyle='#a6f7ff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(u.x+u.dx*20,u.y+u.dy*20);ctx.lineTo(u.x+u.dx*32,u.y+u.dy*32);ctx.stroke();ctx.fillStyle='#182a36';ctx.fillRect(u.x-25,u.y-70,50,6);ctx.fillStyle='#61e6e5';ctx.fillRect(u.x-25,u.y-70,50*Math.max(0,u.hp)/u.maxHp,6);if(u.buff>0){ctx.strokeStyle='#b4faff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,30,0,Math.PI*2);ctx.stroke();}return;}}
       if(isPlayer && fighterArt.complete && fighterArt.naturalWidth){
         ctx.save();ctx.translate(u.x,u.y);ctx.fillStyle='rgba(9,22,28,.4)';ctx.beginPath();ctx.ellipse(0,16,25,10,0,0,Math.PI*2);ctx.fill();
         ctx.strokeStyle='#7df5ff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,15,25,10,0,0,Math.PI*2);ctx.stroke();
         ctx.translate(0,bob);ctx.rotate(Math.sin(phase)*.035*moving);ctx.scale(u.dx < 0 ? -1 : 1,1);ctx.drawImage(fighterArt,-44,-65,88,88);ctx.restore();
         ctx.strokeStyle='#a6f7ff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(u.x+u.dx*20,u.y+u.dy*20);ctx.lineTo(u.x+u.dx*32,u.y+u.dy*32);ctx.stroke();
-        ctx.fillStyle='#182a36';ctx.fillRect(u.x-25,u.y-70,50,6);ctx.fillStyle='#61e6e5';ctx.fillRect(u.x-25,u.y-70,50*Math.max(0,u.hp)/100,6);
+        ctx.fillStyle='#182a36';ctx.fillRect(u.x-25,u.y-70,50,6);ctx.fillStyle='#61e6e5';ctx.fillRect(u.x-25,u.y-70,50*Math.max(0,u.hp)/u.maxHp,6);
         if(u.buff>0){ctx.strokeStyle='#b4faff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,30,0,Math.PI*2);ctx.stroke();}return;
       }
       ctx.save();ctx.translate(u.x,u.y);ctx.fillStyle='rgba(9,22,28,.4)';ctx.beginPath();ctx.ellipse(0,17,22,9,0,0,Math.PI*2);ctx.fill();
@@ -287,11 +287,11 @@
       ctx.fillStyle='#dbb49a';ctx.beginPath();ctx.arc(0,-17,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#293d48';ctx.lineWidth=1.5;ctx.stroke();
       ctx.fillStyle=isPlayer?'#f9fbf1':'#dc6d60';ctx.beginPath();ctx.moveTo(-12,-19);ctx.lineTo(-17,-26);ctx.lineTo(-9,-25);ctx.lineTo(-12,-33);ctx.lineTo(-3,-27);ctx.lineTo(1,-35);ctx.lineTo(5,-27);ctx.lineTo(14,-31);ctx.lineTo(11,-24);ctx.lineTo(17,-22);ctx.lineTo(10,-17);ctx.lineTo(6,-23);ctx.lineTo(-6,-23);ctx.closePath();ctx.fill();ctx.stroke();
       ctx.fillStyle='#f6f8eb';ctx.beginPath();ctx.ellipse(-3,-14,4,2,-.3,0,Math.PI*2);ctx.ellipse(3,-14,4,2,.3,0,Math.PI*2);ctx.fill();ctx.restore();
-      ctx.strokeStyle=isPlayer?'#a6f7ff':'#ffc1a8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(u.x+u.dx*19,u.y+u.dy*19);ctx.lineTo(u.x+u.dx*31,u.y+u.dy*31);ctx.stroke();ctx.fillStyle='#182a36';ctx.fillRect(u.x-25,u.y-52,50,6);ctx.fillStyle=isPlayer?'#61e6e5':'#ff8478';ctx.fillRect(u.x-25,u.y-52,50*Math.max(0,u.hp)/(isPlayer?100:99999),6);
+      ctx.strokeStyle=isPlayer?'#a6f7ff':'#ffc1a8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(u.x+u.dx*19,u.y+u.dy*19);ctx.lineTo(u.x+u.dx*31,u.y+u.dy*31);ctx.stroke();ctx.fillStyle='#182a36';ctx.fillRect(u.x-25,u.y-52,50,6);ctx.fillStyle=isPlayer?'#61e6e5':'#ff8478';ctx.fillRect(u.x-25,u.y-52,50*Math.max(0,u.hp)/(u.maxHp||config.hp),6);
       if(isPlayer&&u.buff>0){ctx.strokeStyle='#b4faff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,29,0,Math.PI*2);ctx.stroke();}
     }
     character(player,true);character(enemy,false);const target=aim(player,[enemy]).target;if(target){ctx.strokeStyle='#ffe891';ctx.lineWidth=2;ctx.beginPath();ctx.arc(target.x,target.y,28,0,Math.PI*2);ctx.stroke();}for(const p of particles){ctx.fillStyle=p.color;ctx.globalAlpha=clamp(p.life/.35,0,1);ctx.fillRect(p.x,p.y,3,3);}ctx.globalAlpha=1;
-    ui.hp.textContent=`${Math.max(0,Math.ceil(player.hp))} / 100`;ui.hpbar.style.width=`${Math.max(0,player.hp)}%`;ui.energy.textContent=`${Math.floor(player.energy)}%`;ui.energybar.style.width=`${player.energy}%`;ui.basic.textContent=player.shot>0?`${player.shot.toFixed(1)}초`:'준비';ui.buff.textContent=player.buff>0?`강화 ${player.buff.toFixed(1)}초`:player.buffCd>0?`${player.buffCd.toFixed(1)}초`:'준비';ui.field.textContent=player.fieldCd>0?`${player.fieldCd.toFixed(1)}초`:'준비';ui.ultimate.textContent=player.energy>=100?'사용 가능':'충전 중';
+    ui.hp.textContent=`${Math.max(0,Math.ceil(player.hp))} / ${player.maxHp}`;ui.hpbar.style.width=`${100*Math.max(0,player.hp)/player.maxHp}%`;ui.energy.textContent=`${Math.floor(player.energy)}%`;ui.energybar.style.width=`${player.energy}%`;ui.basic.textContent=player.shot>0?`${player.shot.toFixed(1)}초`:'준비';ui.buff.textContent=player.buff>0?`강화 ${player.buff.toFixed(1)}초`:player.buffCd>0?`${player.buffCd.toFixed(1)}초`:'준비';ui.field.textContent=player.fieldCd>0?`${player.fieldCd.toFixed(1)}초`:'준비';ui.ultimate.textContent=player.energy>=100?'사용 가능':'충전 중';
   }
   const sounds=['music-0.4s-871ce6d21b97','music-0.5s-189672be93ce','music-1.6s-7e443950c7c4'].map(name=>new Audio('assets/'+name+'.wav'));
   const mute=document.querySelector('#mute');
@@ -319,7 +319,7 @@
       ctx.strokeStyle='#091931';ctx.lineWidth=5;ctx.strokeText(str,x,y);ctx.fillStyle=color;ctx.fillText(str,x,y);
     }
     const topEnemy=enemiesOf(player)[0]||enemy;
-    for(const [u,max,x,c,nm] of [[player,player.maxHp||100,24,'#56f4e9',nickname==='아인슈타인'&&selectedCharacter==='curie'?'마리 퀴리':nickname],[topEnemy,topEnemy.maxHp||99999,656,'#ff6777',topEnemy.name||'훈련 상대']]){
+    for(const [u,max,x,c,nm] of [[player,player.maxHp||config.hp,24,'#56f4e9',nickname==='아인슈타인'&&selectedCharacter==='curie'?'마리 퀴리':nickname],[topEnemy,topEnemy.maxHp||99999,656,'#ff6777',topEnemy.name||'훈련 상대']]){
       ctx.fillStyle='#091831';ctx.fillRect(x,17,280,24);ctx.fillStyle=c;
       ctx.fillRect(x+3,20,274*Math.max(0,u.hp)/max,18);
       label(nm+'   '+Math.max(0,Math.ceil(u.hp))+' / '+max,x+140,35,16,'white');
@@ -538,7 +538,7 @@
     refresh();persist();book.close();
   };
   const einsteinDetails=by('details').innerHTML;
-  const curieDetails='<p><b>방사선 가스</b><br>전방에 가스를 2초 살포. 최초 피해와 1초마다 추가 피해, 매 피해마다 표식 1개. 표식 최대 10개, 6초 유지.</p><p><b>방사능 확산</b><br>자신 주변에 넓은 원형 가스를 2초간 살포. 피해를 줄 때마다 표식 1개. 재사용 8초.</p><p><b>표식 폭발</b><br>전방의 표식 소비, 표식당 피해 14. 재사용 10초.</p><p><b>연쇄 붕괴</b><br>주변 적에게 표식 2개를 추가하고 폭발, 표식당 피해 22.</p>';
+  const curieDetails='<p><b>방사선 가스</b><br>전방에 가스를 2초 살포. 최초 피해와 1초마다 추가 피해, 매 피해마다 표식 1개. 표식 최대 10개, 6초 유지.</p><p><b>방사능 확산</b><br>자신 주변에 넓은 원형 가스를 2초간 살포. 피해를 줄 때마다 표식 1개. 재사용 8초.</p><p><b>표식 폭발</b><br>전방의 표식 소비, 표식당 피해 35. 재사용 10초.</p><p><b>연쇄 붕괴</b><br>주변 적에게 표식 2개를 추가하고 폭발, 표식당 피해 55.</p>';
   function updateSkills(){const titles=selectedCharacter==='curie'?['방사선 가스','방사능 확산','표식 폭발','연쇄 붕괴']:['광양자','특수 상대성 이론','공간 왜곡','E=mc²'];cells.forEach((c,i)=>c.firstChild.textContent=keyName(layout[i+4])+' '+titles[i]);}
   function showSlot(index){
     slot=(index+3)%3;
