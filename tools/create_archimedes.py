@@ -1,64 +1,73 @@
-"""Articulated bronze guardian of Syracuse."""
+"""Archimedes matched to the pre-Archimedes stylized figure & eye style."""
 from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import model_parts as M
-from model_parts import pivot,loft,box,ball,rod,mat,gold,brass,ink,white,export,sin,cos,tau
+from model_parts import (bpy,Vector,pivot,loft,box,ball,rod,panel,mat,
+                         gold,brass,steel,ink,white,skin,rose,export,sin,cos,tau)
 
 crimson=mat('Crimson','cc1639',.12)
-deep=mat('Patina','083545',.35)
+deep=mat('Patina','104252',.35)
 light=mat('Sea light','47fff5',.1,2)
+brow_w=mat('White brow','eef1f5')
+
 root=pivot('archimedes')
 M.p=body=pivot('Jacket',(0,0,.93),root)
-loft('Chiton',[(.61,.405,.29,0,0),(.96,.29,.22,0,0),(1.39,.405,.256,0,0),(1.56,.285,.17,0,0)],white)
-for z,w,d,h,c in [(.64,.41,.295,.04,gold),(.97,.32,.25,.12,deep),(1.03,.32,.25,.027,gold)]:
+# Tapered pre-Archimedes torso silhouette
+loft('Chiton',[(.56,.32,.19,0,.035),(.92,.29,.188,0,0),(1.12,.23,.15,0,0),
+               (1.44,.318,.187,0,0),(1.52,.295,.16,0,0),(1.58,.12,.11,0,0)],white)
+rod('Neck',(0,0,1.47),(0,0,1.75),.114,skin)
+for z,w,d,h,c in [(.60,.33,.195,.035,gold),(.94,.295,.19,.09,deep),(1.00,.295,.19,.022,gold)]:
     loft('Trim',[(z-h/2,w,d,0,0),(z+h/2,w,d,0,0)],c)
-loft('Mantle',[(.49,.51,.09,0,.4),(1.34,.44,.12,0,.21),(1.54,.36,.13,0,.09)],crimson)
-ball('Sash',(-.05,-.201,1.275),(.115,.066,.39),crimson,.87)
-box('Buckle',(0,-.25,.966),(.145,.05,.145),gold,.014,.785)
+# Flowing crimson mantle + diagonal sash + spiral clasp
+loft('Mantle',[(.48,.42,.08,0,.30),(1.32,.36,.10,0,.18),(1.52,.32,.11,0,.08)],crimson)
+panel('Sash',[(-.22,-.18,1.52),(.04,-.21,1.02),(.22,-.19,1.12),(-.08,-.17,1.54)],crimson)
+box('Buckle',(0,-.21,.96),(.12,.04,.12),gold,.014,.785)
+rod('Clasp',(.22,-.17,1.42),(.22,-.23,1.42),.09,gold)
+
 for s in [-1,1]:
-    x=s*.18
-    M.p=pivot('Hip'+str(s),(x,0,.87),root)
-    rod('Leg',(x,0,.14),(x,0,.74),.096,deep,.124)
-    rod('Greave',(x,0,.135),(x,0,.46),.103,brass,.132)
-    ball('Knee',(x,-.067,.445),(.126,.092,.126),gold)
-    box('Boot',(x,-.057,.104),(.25,.393,.19),deep,.063)
-    box('Sole',(x,-.06,.046),(.26,.4,.066),gold,.03)
-    M.p=pivot('Shoulder'+str(s),(s*.36,0,1.414),body)
-    ball('Pauldron',(s*.386,0,1.403),(.194,.222,.179),crimson if s==1 else gold)
-    elbow=(s*.525,0,1.109)
-    rod('Upper arm',(s*.38,0,1.4),elbow,.144,deep,.104)
+    M.p=pivot('Hip'+str(s),(s*.12,0,.91),root)
+    loft('Leg',[(.135,.088,.089,s*.185,0),(.48,.099,.111,s*.154,0),(.9,.107,.112,s*.123,0)],deep)
+    rod('Greave',(s*.185,0,.135),(s*.165,0,.46),.099,brass,.12)
+    ball('Knee',(s*.165,-.062,.45),(.095,.07,.095),gold)
+    ball('Shoe',(s*.185,-.054,.099),(.114,.191,.098),deep)
+    box('Sole',(s*.185,-.055,.039),(.212,.338,.063),gold,.03)
+
+    M.p=pivot('Shoulder'+str(s),(s*.29,0,1.435),body)
+    ball('Shoulder cap',(s*.295,0,1.43),(.135,.14,.13),crimson if s==1 else gold)
+    elbow=Vector((s*.389,-.015,1.148))
+    rod('Sleeve',(s*.29,0,1.45),elbow,.11,deep,.09)
     M.p=pivot('Elbow'+str(s),elbow,M.p)
-    grip=(s*.615,-.316,1.065 if s==1 else .922)
-    rod('Cuff',elbow,grip,.157,brass,.123)
-    rod('Rim',elbow,tuple(a*.83+b*.17 for a,b in zip(elbow,grip)),.16,gold)
-    ball('Gauntlet',grip,(.134,.131,.14),deep)
-    for i in range(3):
-        ball('Finger',(grip[0],-.413,grip[2]+(i-1)*.062),(.095,.052,.041),gold)
+    hand=Vector((.433,-.147,.843) if s>0 else (-.441,-.343,1.335))
+    ball('Joint',elbow,(.091,.094,.09),brass)
+    rod('Cuff',elbow,elbow.lerp(hand,.82),.098,brass,.082)
+    ball('Hand',hand,(.088,.082,.098),skin)
+    ball('Thumb',hand+Vector((-s*.062,-.049,.012)),(.034,.038,.056),skin)
     if s==1:
-        for z,w,h,c in [(1.22,.117,1.87,gold),(1.65,.123,.51,crimson),(.328,.175,.13,brass),(2.164,.203,.183,gold),(1.96,.166,.053,light)]:
-            box('Lever',(.615+(z-1.065)*.204,-.316,z),(w,w,h),c,.014,.201)
-        box('Gem',(.836,-.425,2.163),(.094,.022,.094),crimson,.008,.785)
-M.p=body
-rod('Clasp',(.3,-.193,1.406),(.3,-.281,1.406),.125,gold)
-rod('Enamel',(.3,-.282,1.406),(.3,-.299,1.406),.105,deep)
-def spiral(i):
-    return (.3+.003*i*cos(i*.4),-.303,1.406+.003*i*sin(i*.4))
-for i in range(1,29): rod('Filigree',spiral(i),spiral(i+1),.011,gold)
-M.p=pivot('Head',(0,0,1.596),body)
-ball('Helm',(0,0,1.93),(.36,.332,.392),brass)
-ball('Visor',(0,-.257,1.93),(.303,.099,.126),deep)
-ball('Nose',(0,-.349,1.877),(.058,.071,.108),gold)
+        for z,w,h,c in [(1.22,.105,1.82,gold),(1.65,.11,.46,crimson),(.36,.155,.12,brass),(2.12,.175,.16,gold),(1.92,.145,.048,light)]:
+            box('Lever',(hand.x+(z-hand.z)*.16,hand.y,z),(w,w,h),c,.014,.18)
+
+# Pre-Archimedes expressive head & eyes
+M.p=pivot('Head',(0,0,1.62),body)
+ball('Skull',(0,0,1.91),(.26,.235,.28),skin)
 for s in [-1,1]:
-    ball('Eye',(s*.128,-.35,1.932),(.079,.024,.036),light,-s*.23)
-    ball('Brow',(s*.14,-.34,2.009),(.151,.048,.048),gold,-s*.28)
-    ball('Whisker',(s*.128,-.36,1.759),(.167,.069,.067),white,s*.32)
-    for i in range(4):
-        ball('Beard',(s*(.034+i*.068),-.29+i*.02,1.59+i*.044),(.081,.093,.203-i*.026),white,-s*.24)
+    ball('Eye',(s*.113,-.226,1.91),(.083,.028,.046),white,-s*.16)
+    ball('Iris',(s*.104,-.25,1.917),(.038,.013,.043),ink)
+    ball('Catchlight',(s*.104-.009,-.263,1.932),(.011,.006,.011),white)
+    ball('Lid',(s*.116,-.247,1.95),(.09,.012,.011),ink,-s*.19)
+    panel('Brow',[(s*x,y,z) for x,y,z in [(.026,-.258,1.968),(.058,-.26,2.012),
+            (.169,-.22,2.055),(.22,-.18,2.025),(.164,-.226,2.022)]],brow_w)
+    ball('Moustache',(s*.068,-.259,1.786),(.101,.047,.044),white,s*.21)
+    for j in range(4):
+        rod('Whiskers',(s*(.04+j*.042),-.179,1.748),(s*(.05+j*.056),-.255,1.306+j*.088),.104,white,.017)
     for i in range(5):
-        ball('Laurel',(s*(.061+i*.078),-.309+i*i*.012,2.106+i*.034),(.044,.038,.102),gold,s*.88)
-for i in range(15):
-    a=i*tau/15
-    ball('Curl',(.309*sin(a),.27*cos(a),2.145+.063*cos(a)),(.126,.118,.141),white,a)
-ball('Crest',(0,0,2.222),(.349,.32,.17),white)
+        ball('Laurel',(s*(.061+i*.078),-.22+i*i*.012,2.106+i*.034),(.044,.038,.102),gold,s*.88)
+ball('Nose',(0,-.249,1.848),(.034,.038,.053),skin)
+ball('Mouth',(0,-.249,1.765),(.076,.009,.012),rose)
+ball('Full beard',(0,-.163,1.615),(.235,.144,.209),white)
+ball('Crown',(0,.01,2.202),(.298,.26,.166),white)
+for i in range(-3,4):
+    j=i/3
+    ball('Fringe',(j*.077,-.132,2.229-.048*j*j),(.088,.129,.154),white,-.52)
+
 export(root,'archimedes')

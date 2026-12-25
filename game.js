@@ -106,6 +106,7 @@
   }
   const combatants=()=>units.concat(units.flatMap(u=>u.hp>0&&u.golem?.hp>0?[u.golem]:[]));
   const enemiesOf=unit=>combatants().filter(u=>u.team!==unit.team&&u.hp>0);
+  const grounded=u=>!u.immune&&fields.some(f=>f.team!==u.team&&dist(u,f)<f.r);
   const canResolveDamage=()=>!onlineMode||Boolean(window.battleNet?.state.isHost);
   function applyDamage(target,damage,big=false,marksDelta=0,resetMarks=false){
     if(!canResolveDamage())return;
@@ -327,7 +328,7 @@
       const len=d.target?Math.min(max,dist(u,d.target)):Math.min(215,max);
       return {x:clamp(u.x+d.dx*len,17,W-17),y:clamp(u.y+d.dy*len,17,H-17)};
     };
-    const travel=n=>displace(u,u.dx*n,u.dy*n);
+    const travel=n=>{if(grounded(u)){hits.push({x:u.x,y:u.y-20,damage:'구속!',big:false,t:0,color:'#d8a6ff'});return;}displace(u,u.dx*n,u.dy*n);};
     const shock=(at,r,damage,push=0)=>{
       effect(u,'wave',at,r,.44);
       for(const v of nearby(u,at,r)){
@@ -382,7 +383,7 @@
           const t=d.target&&dist(u,d.target)<320?d.target:null;
           if(t){
             for(let j=0;j<3;j++){applyDamage(t,34,true);burst(t.x,t.y,'#b84dff');}
-            u.x=clamp(t.x-d.dx*52,17,W-17);u.y=clamp(t.y-d.dy*52,17,H-17);u.tx=u.x;u.ty=u.y;
+            if(!grounded(u)){u.x=clamp(t.x-d.dx*52,17,W-17);u.y=clamp(t.y-d.dy*52,17,H-17);u.tx=u.x;u.ty=u.y;}
           }else{travel(180);shock(u,120,60);}
         }
         break;
@@ -426,10 +427,10 @@
         break;
       case 'schrodinger':
         if(!k)cat();
-        if(k===1){
+        if(k===1&&!grounded(u)){
           [u.x,u.cat.x]=[u.cat.x,u.x];[u.y,u.cat.y]=[u.cat.y,u.y];
           u.tx=u.x;u.ty=u.y;shock(u,118,50);shock(u.cat,118,50);
-        }
+        }else if(k===1)hits.push({x:u.x,y:u.y-20,damage:'구속!',big:false,t:0,color:'#d8a6ff'});
         if(k===2){cat();u.quantum=5;}
         break;
       case 'galileo':{
@@ -518,7 +519,7 @@
       addGas({owner:unit,team:unit.team,x:unit.x,y:unit.y,dx:direction.dx,dy:direction.dy,age:0,range:230,halfAngle:Math.PI/6,entered:new Set(),tick:0});
       unit.shot=.7;unit.animation='photon';unit.animationTime=.3;return;
     }
-    const boost=!hostile&&unit.buff>0, direction=hostile?unit:shotAim(unit,unit,targets,config.shotSpeed*(boost?1.2:1));bullets.push({owner:unit,team:unit.team,curie:!hostile&&char==='curie',boost,x:unit.x+direction.dx*(unit.r+5),y:unit.y+direction.dy*(unit.r+5),dx:direction.dx,dy:direction.dy,speed:hostile?300:config.shotSpeed*(boost?1.2:1),damage:hostile?10:Math.ceil(config.shotDamage*(boost?1.3:1)),hostile,life:2.2});unit.shot=hostile?1.05:config.shotInterval*(boost?.8:1);if(!hostile&&unit.animation!=='punch'){unit.animation='photon';unit.animationTime=.3;}}
+    const boost=!hostile&&unit.buff>0, direction=hostile?unit:shotAim(unit,unit,targets,config.shotSpeed*(boost?1.28:1));bullets.push({owner:unit,team:unit.team,curie:!hostile&&char==='curie',boost,x:unit.x+direction.dx*(unit.r+5),y:unit.y+direction.dy*(unit.r+5),dx:direction.dx,dy:direction.dy,speed:hostile?300:config.shotSpeed*(boost?1.28:1),damage:hostile?10:Math.ceil(config.shotDamage*(boost?1.3:1)),hostile,life:2.2});unit.shot=hostile?1.05:config.shotInterval*(boost?.78:1);if(!hostile&&unit.animation!=='punch'){unit.animation='photon';unit.animationTime=.3;}}
   function gasDamage(attacker,target){
     const damage=14;
     applyDamage(target,damage,false,1,false);
@@ -759,7 +760,7 @@
         mx+=(u.x-v.x)/28;my+=(u.y-v.y)/28;
       }
     }
-    const speed=158*(u.phase?1.45:u.immune?1.2:u.frenzy||(u.character==='archimedes'&&u.armor)?1.35:1)*(u.slow?.48:1)*(fields.some(f=>f.team!==u.team&&dist(u,f)<f.r)?.75:1);
+    const speed=158*(u.buff?1.22:1)*(u.phase?1.45:u.immune?1.2:u.frenzy||(u.character==='archimedes'&&u.armor)?1.35:1)*(u.slow?.48:1)*(grounded(u)?.55:1);
     const k=speed/Math.max(1,Math.hypot(mx,my));
     u.vx=k*mx;u.vy=k*my;
     move(u,u.vx*dt,u.vy*dt);u.walk+=Math.hypot(u.vx,u.vy)*dt*.065;
@@ -783,7 +784,7 @@
       if(u.isPlayer&&!spectating){
         let mx=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),my=(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0);
         if(u.punch){mx=my=0;u.vx=u.vy=0;}if(mx||my){const n=length(mx,my);u.dx=mx/n;u.dy=my/n;}
-        const speed=config.speed*(u.phase?1.45:u.immune?1.2:u.frenzy||(u.character==='archimedes'&&u.armor)?1.35:1)*(u.slow?.48:1);
+        const speed=config.speed*(u.buff?1.22:1)*(u.phase?1.45:u.immune?1.2:u.frenzy||(u.character==='archimedes'&&u.armor)?1.35:1)*(u.slow?.48:1)*(grounded(u)?.55:1);
         const targetX=mx?mx/length(mx,my)*speed:0,targetY=my?my/length(mx,my)*speed:0;
         u.vx+=(targetX-u.vx)*smoothing;u.vy+=(targetY-u.vy)*smoothing;move(u,u.vx*dt,u.vy*dt);u.walk+=Math.hypot(u.vx,u.vy)*dt*.065;
         if(onlineMode&&window.battleNet)window.battleNet.sendMove(u);
@@ -795,7 +796,7 @@
         updateTeammate(u,dt);
       }else if(u.isBot&&!onlineMode){
         const ex=player.x-u.x,ey=player.y-u.y,dist=length(ex,ey);u.dx=ex/dist;u.dy=ey/dist;u.move-=dt;if(u.move<=0){u.strafe=Math.random()<.5?-1:1;u.move=1.2+Math.random()*1.4;}
-        let speed=95*(u.slow?.48:1)*(fields.some(f=>f.team!==u.team&&Math.hypot(u.x-f.x,u.y-f.y)<f.r)?.75:1), radial=dist>410?1:dist<240?-1:0;move(u,(u.dx*radial-u.dy*.5*u.strafe)*speed*dt,(u.dy*radial+u.dx*.5*u.strafe)*speed*dt);if(u.shot<=0)fire(u,true);
+        let speed=95*(u.slow?.48:1)*(fields.some(f=>f.team!==u.team&&Math.hypot(u.x-f.x,u.y-f.y)<f.r)?.55:1), radial=dist>410?1:dist<240?-1:0;move(u,(u.dx*radial-u.dy*.5*u.strafe)*speed*dt,(u.dy*radial+u.dx*.5*u.strafe)*speed*dt);if(u.shot<=0)fire(u,true);
       }else{
         // Predict up to one packet interval, then settle on the last confirmed position.
         const age=elapsed-(u.sampleAt??-1);
@@ -837,7 +838,7 @@
     gases=gases.filter(g=>g.age<2);
     fields.forEach(f=>f.life-=dt);fields=fields.filter(f=>f.life>0);
     for(const b of bullets){
-      const slow=fields.some(f=>f.team!==b.team&&Math.hypot(b.x-f.x,b.y-f.y)<f.r)?.65:1;
+      const slow=fields.some(f=>f.team!==b.team&&Math.hypot(b.x-f.x,b.y-f.y)<f.r)?.55:1;
       b.x+=b.dx*b.speed*slow*dt;b.y+=b.dy*b.speed*slow*dt;b.life-=dt;
       if(b.x<0||b.x>W||b.y<0||b.y>H||walls.some(w=>circleRect(b.x,b.y,4,w))){b.life=0;continue;}
       for(const target of combatants()){
