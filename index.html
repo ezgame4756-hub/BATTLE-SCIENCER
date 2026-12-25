@@ -11,8 +11,9 @@
 <body>
   <section id="title-screen" class="title-screen"><div class="title-art"></div><div class="title-copy"><div class="title-tag">THE THEORY OF EVERYTHING</div><h1>배틀<br><span>싸이언서</span></h1><p class="title-en">BATTLE SCIENCER</p><p class="title-description">과학의 법칙이 전투가 되는 순간.<br>빛과 시공간을 다루는 아인슈타인이 되어 싸워라.</p><button id="start-game">테스트</button><nav><button id="online">온라인 대전 (베타)</button><button id="showcase">궁극기 체험</button><button id="guide">캐릭터 선택</button><button id="settings">설정</button></nav><small>WASD 이동  ·  숫자 패드 7 / 8 / 9 / 6  ·  Esc 일시정지</small></div><div class="title-number">01 <span>/ EINSTEIN</span></div></section>
   <dialog id="book"><form method="dialog"><button>닫기 ×</button></form>
-<section id="manual"><h2>캐릭터 선택</h2>
-<div class="roster"><div id="stage">
+<section id="manual"><div class="manual-head"><h2>캐릭터 선택</h2><button type="button" id="backToGrid" hidden>← 목록으로</button></div>
+<div id="roster-grid"></div>
+<div class="roster" hidden><div id="stage">
 <button id="prev" aria-label="이전 캐릭터"></button>
 <div id="hero"><canvas id="portrait" width="630" height="720" hidden></canvas><span id="model-status" role="status">3D 모델 불러오는 중…</span></div>
 <button id="next" aria-label="다음 캐릭터"></button>
@@ -91,11 +92,11 @@
         <div class="finish-actions"><button id="resultHome" hidden>메인</button><button id="again">다시 도전하기 →</button></div>
       </div>
     </section>
-  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=29"></script><script src="battle-effects.js?v=29"></script><script src="finales.js?v=29"></script><script src="battle-audio.js?v=29"></script><script src="game.js?v=29"></script>
+  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=30"></script><script src="battle-effects.js?v=30"></script><script src="finales.js?v=30"></script><script src="battle-audio.js?v=30"></script><script src="game.js?v=30"></script>
   <script>
     const viewer=document.createElement('script');
     if(location.protocol==='file:')viewer.src='arena3d.offline.js';
-    else {viewer.type='module';viewer.src='arena3d.js?v=29';}
+    else {viewer.type='module';viewer.src='arena3d.js?v=30';}
     viewer.onerror=()=>{document.getElementById('model-status').textContent='3D 로딩 실패 · 게임 실행.bat으로 열어 주세요.'};
     document.body.append(viewer);
   </script>

@@ -1573,8 +1573,37 @@
     by('model-status').hidden=false;
     by('stage').dataset.character=id;
   }
+  function buildRosterGrid(){
+    const grid=by('roster-grid');
+    grid.innerHTML='';
+    roster.forEach((id,i)=>{
+      const card=document.createElement('button');
+      card.type='button';
+      card.className='char-card'+(id===selectedCharacter?' active':'');
+      const accent=academy[id]?.[3]||['#56e4ff','#a8fa70','#ff79c9'][i]||'#56e4ff';
+      card.style.setProperty('--c',accent);
+      const src=id==='einstein'?'assets/einstein-cover.png':id==='curie'?'assets/marie-curie-cutin.png':'assets/'+id+'-cutin.png';
+      const img=document.createElement('img');img.src=src;img.alt=heroNames[id];img.loading='lazy';
+      const labelEl=document.createElement('span');labelEl.textContent=heroNames[id];
+      card.append(img,labelEl);
+      card.onclick=()=>{showSlot(i);showRosterDetail();};
+      grid.append(card);
+    });
+  }
+  function showRosterGrid(){
+    buildRosterGrid();
+    by('roster-grid').hidden=false;
+    document.querySelector('#manual .roster').hidden=true;
+    by('backToGrid').hidden=true;
+  }
+  function showRosterDetail(){
+    by('roster-grid').hidden=true;
+    document.querySelector('#manual .roster').hidden=false;
+    by('backToGrid').hidden=false;
+  }
+  by('backToGrid').onclick=showRosterGrid;
   by('guide').onclick=()=>{
-    by('manual').hidden=false;by('options').hidden=true;by('lobby').hidden=true;showSlot(roster.indexOf(selectedCharacter));book.showModal();
+    by('manual').hidden=false;by('options').hidden=true;by('lobby').hidden=true;showRosterGrid();book.showModal();
   };
   by('prev').onclick=()=>showSlot(slot-1);
   by('next').onclick=()=>showSlot(slot+1);
