@@ -1523,6 +1523,9 @@
     '골렘이 없으면 소환해. 6초간 광역 공격과 카드 복제를 사용하고 마지막에 피해 110의 충격파를 방출해.'
   ].map(text=>'<p><b></b><br>'+text+'</p>').join('');
   const cutins={};
+  const quotes={einstein:'질량을 에너지로 전환한다.',curie:'보이지 않는 빛이 모든 것을 깨뜨린다.',turing:'기계는 생각할 수 있는가? 답은 지금 증명된다.'};
+  const heroQuote=id=>academy[id]?academy[id][4]:(quotes[id]||quotes.einstein);
+  let spokenCutin=false;
   for(const [id,def] of Object.entries(academy)){
     heroNames[id]=def[0];skillNames[id]=def[5];
   }
@@ -1588,7 +1591,7 @@
     const def=academy[selectedCharacter];
     title.querySelector('.title-art').style.backgroundImage=def?'linear-gradient(90deg,#060f20ed,transparent 73%),url(assets/'+selectedCharacter+'-cutin.png)':'';
     title.querySelector('.title-number').textContent=def?String(slot+1).padStart(2,'0')+' / '+def[1]:['01 / EINSTEIN','02 / CURIE','03 / TURING'][slot];
-    title.querySelector('.title-description').innerHTML=def?def[0]+'<br>'+def[4]:'과학의 법칙이 전투가 되는 순간.<br>'+['빛과 시공간을 다루는 아인슈타인','방사능 표식을 폭발시키는 마리 퀴리','기계 골렘을 지휘하는 앨런 튜링'][slot]+(slot===1?'가':'이')+' 되어 싸워라.';
+    title.querySelector('.title-description').innerHTML=(def?def[0]:heroNames[selectedCharacter])+'<br>'+heroQuote(selectedCharacter);
     by('start-game').textContent='테스트';if(window.battle3D)window.battle3D.selectCharacter(selectedCharacter);updateSkills();};
   by('try').onclick=()=>{by('choose').click();by('start-game').click()};
   book.onkeydown=e=>{
@@ -1976,7 +1979,7 @@
     ctx.textAlign='left';ctx.fillStyle=def?def[3]:isTuring?'#ff98d9':'#88ffef';ctx.font='bold 21px monospace';ctx.fillText(def?def[1]:isTuring?'UNIVERSAL MACHINE  /  ALAN TURING':selectedCharacter==='curie'?'RADIOACTIVITY   /   MARIE CURIE':'E = mc²   /   EINSTEIN',0,0);
     ctx.fillStyle='#fff';ctx.shadowColor='#052336';ctx.shadowOffsetY=7;
     ctx.font=def||isTuring?'italic 900 60px Malgun Gothic':'italic 1000 88px Malgun Gothic';ctx.fillText(skillNames[selectedCharacter][3],0,105,520);
-    ctx.font='bold 22px Malgun Gothic';ctx.fillText(def?def[4]:isTuring?'연산 제한 해제. 명령을 실행한다.':selectedCharacter==='curie'?'표식이 연쇄적으로 폭발한다.':'질량을 에너지로 전환한다.',8,162);
+    ctx.font='bold 22px Malgun Gothic';ctx.fillText(heroQuote(selectedCharacter),8,162,560);
     ctx.restore();
     if(rush>.12){
       ctx.save();ctx.globalAlpha=rush*.42;ctx.fillStyle=accent;ctx.fillRect(0,0,W,H);ctx.restore();
@@ -1990,6 +1993,10 @@
       for(const h of hits)h.t+=dt;for(const e of explosions)e.t+=dt;explosions=explosions.filter(e=>e.t<(e.ultimate?1.8:.75));
       hits=hits.filter(h=>h.t<.52);
     }
-    if(!ended&&title.classList.contains('closed')){draw();feedback();if(intro)cutIn();}requestAnimationFrame(loop);}reset();requestAnimationFrame(loop);
+    if(!ended&&title.classList.contains('closed')){
+      draw();feedback();
+      if(intro){if(!spokenCutin){spokenCutin=true;sfx.speak(heroQuote(selectedCharacter),selectedCharacter==='curie');}cutIn();}
+      else spokenCutin=false;
+    }requestAnimationFrame(loop);}reset();requestAnimationFrame(loop);
 })();
 
