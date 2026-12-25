@@ -245,71 +245,181 @@ window.createFinales=function(ctx){
       }else if(id==='mendeleev'){
         const cols=['#ff6a2b','#4de6ff','#ffe24d'];
         if(t<2){
-          const pulse=Math.floor(t/.5);
-          const col=cols[pulse%3];
-          const s=.92+.08*Math.sin(t*12);
-          ctx.save();ctx.scale(s,s*.72);
+          const pulse=Math.floor(t/.5),col=cols[pulse%3];
+          // Volumetric emerald floor glow
+          const bg=ctx.createRadialGradient(0,0,12,0,0,210);
+          bg.addColorStop(0,col+'55');bg.addColorStop(.5,'#0fd68a28');bg.addColorStop(1,'#0000');
+          ctx.save();ctx.scale(1,.72);ctx.fillStyle=bg;ctx.beginPath();ctx.arc(0,0,210,0,tau);ctx.fill();ctx.restore();
+          // Tilted hologram periodic table grid with shimmering depth
+          const s=.94+.05*Math.sin(t*10);
+          ctx.save();ctx.scale(s,s*.68);
           for(let r=-2;r<=2;r++)for(let colI=-4;colI<=4;colI++){
-            const x=colI*30,y=r*26;
-            const active=((colI+r+pulse)%3)===0;
-            ctx.fillStyle=active?col+'66':'#0c2a2a88';
-            ctx.strokeStyle=active?h:c;ctx.lineWidth=active?2.4:1.3;
-            ctx.fillRect(x-12,y-10,24,20);ctx.strokeRect(x-12,y-10,24,20);
+            const x=colI*31,y=r*26,active=((colI+r+pulse+9)%3)===0,ec=cols[(colI+r+9)%3];
+            const g=ctx.createLinearGradient(x-12,y-10,x+12,y+10);
+            g.addColorStop(0,active?ec+'bb':'#0d363399');
+            g.addColorStop(1,active?'#fff8':'#081b2199');
+            ctx.fillStyle=g;ctx.fillRect(x-13,y-10,26,20);
+            ctx.strokeStyle=active?'#fff':c;ctx.lineWidth=active?2:1;ctx.strokeRect(x-13,y-10,26,20);
           }
           ctx.restore();
-          ellipse(0,0,175,126,c,3,t*.4);
-          flare(0,0,58+24*Math.sin(t*10),col);
+          ellipse(0,0,182,126,c,2.5,t*.35);
+          ellipse(0,0,152,104,h,1.4,-t*.5);
+          flare(0,0,66+18*Math.sin(t*10),col);
+          // 3 orbiting elemental cards tethered with live energy rays
           for(let j=0;j<3;j++){
-            const a=t*2.8+j*tau/3,x=145*Math.cos(a),y=98*Math.sin(a);
-            ctx.save();ctx.translate(x,y);ctx.rotate(a+.4);
-            ctx.fillStyle=cols[j];ctx.fillRect(-10,-14,20,28);
-            ctx.strokeStyle=h;ctx.lineWidth=2;ctx.strokeRect(-10,-14,20,28);
+            const a=t*2.9+j*tau/3,x=148*Math.cos(a),y=98*Math.sin(a)-14;
+            stroke([[0,0],[x*.5,y*.5+Math.sin(t*18+j)*8],[x,y]],cols[j],3);
+            stroke([[0,0],[x,y]],'#fff',1);
+            ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*4+j)*.22);
+            const cg=ctx.createLinearGradient(-12,-17,12,17);
+            cg.addColorStop(0,'#fff');cg.addColorStop(.35,cols[j]);cg.addColorStop(1,'#0d1e2b');
+            ctx.fillStyle=cg;ctx.fillRect(-12,-17,24,34);
+            ctx.strokeStyle=h;ctx.lineWidth=2;ctx.strokeRect(-12,-17,24,34);
             ctx.restore();
           }
         }else{
-          impact(t-2,c,205);impact(t-2.08,'#ff6a2b',155);impact(t-2.16,'#4de6ff',125);impact(t-2.24,'#ffe24d',95);
+          const ft=t-2;
+          impact(ft,'#ff6a2b',210);impact(ft-.12,'#4de6ff',170);impact(ft-.24,'#ffe24d',140);
+          // Elemental crystal shards & lightning arcs on detonation
+          for(let j=0;j<6;j++){
+            const a=j*tau/6+ft*.8,len=195*sat(ft*2.6);
+            lightning(0,0,Math.cos(a)*len,Math.sin(a)*len*.72,t,'#ffe24d');
+          }
+          for(let j=0;j<16;j++){
+            const a=j*2.4,d=215*sat(ft*2.2),px=Math.cos(a)*d,py=Math.sin(a)*d*.7;
+            star(px,py,9*(1-sat(ft)),cols[j%3]);
+          }
         }
       }else if(id==='heisenberg'){
+        // Overlapping monochrome glitch rings
         for(let j=0;j<3;j++){
-          const a=j*tau/3+t*6,x=Math.cos(a)*88*(1-t*.5),y=Math.sin(a)*58*(1-t*.5);
-          stroke([[x-36,y-18],[x,y],[x+36,y+18]],j%2?h:c,4*(1-t*.4));
-          ellipse(x,y,18,18,c,2);
+          const offX=Math.sin(t*37+j*2)*6,offY=Math.cos(t*29+j)*4;
+          ellipse(offX,offY,105+j*24,72+j*16,j%2?'#f4f4ff88':c,j===1?1.5:2.5,t*3+j);
         }
-        impact(t-.35,c,140);
+        // Time-sliced crescent slash arcs matching 0.22s phantom strikes
+        for(let j=0;j<3;j++){
+          const st=t-j*.22;if(st<0||st>.42)continue;
+          const sp=st/.42,a=j*tau/3-.4;
+          ctx.save();ctx.rotate(a);ctx.globalAlpha*=(1-sp);
+          const r=92+sp*24;
+          ctx.strokeStyle='#0d0718';ctx.lineWidth=22*(1-sp)+4;
+          ctx.beginPath();ctx.arc(0,0,r,-1.1,1.1);ctx.stroke();
+          ctx.strokeStyle=c;ctx.lineWidth=12*(1-sp)+2;
+          ctx.beginPath();ctx.arc(0,0,r,-1.05,1.05);ctx.stroke();
+          ctx.strokeStyle='#fff';ctx.lineWidth=4*(1-sp)+1;
+          ctx.beginPath();ctx.arc(0,0,r+2,-.95,.95);ctx.stroke();
+          flare(r,0,46*(1-sp),c);
+          ctx.restore();
+        }
+        impact(t-.22,c,155);
       }else if(id==='pasteur'){
-        const k=1-(1-sat(t/1.8))**3;
-        ellipse(0,0,280*k,200*k,c,4);
-        ellipse(0,0,240*k,170*k,h,2.2);
-        for(let j=0;j<10;j++){
-          const a=j*tau/10+t*1.2,l=120+40*Math.sin(t*3+j);
-          star(Math.cos(a)*l,Math.sin(a)*l*.72-t*24,9,j%2?h:c);
+        const k=1-(1-sat(t/1.6))**3,fadeC=sat((end-t)*1.6);
+        ctx.save();ctx.globalAlpha*=fadeC;
+        // Soft rising sanctuary light pillar
+        const colG=ctx.createLinearGradient(0,-240,0,20);
+        colG.addColorStop(0,'#34f5c500');colG.addColorStop(.55,'#34f5c538');colG.addColorStop(1,'#f0fffb66');
+        ctx.fillStyle=colG;ctx.fillRect(-130*k,-240,260*k,255);
+        // Floor healing glow
+        const fg=ctx.createRadialGradient(0,0,10,0,0,265*k);
+        fg.addColorStop(0,'#f0fffb99');fg.addColorStop(.45,'#34f5c555');fg.addColorStop(1,'#34f5c500');
+        ctx.save();ctx.scale(1,.72);ctx.fillStyle=fg;ctx.beginPath();ctx.arc(0,0,265*k,0,tau);ctx.fill();ctx.restore();
+        ellipse(0,0,265*k,190*k,c,3.5);
+        ellipse(0,0,215*k,154*k,h,1.8);
+        // Double-helix life ribbons ascending
+        for(const s of [-1,1]){
+          const pts=Array.from({length:24},(_,i)=>{
+            const f=i/23,a=f*tau*2-t*4+(s<0?Math.PI:0);
+            return [Math.cos(a)*(85+28*f),-f*195+Math.sin(a)*20];
+          });
+          stroke(pts,s>0?c:h,3.5);
         }
-        flare(0,-20,90*(1-sat(t/1.4)),c);
+        // Glossy volumetric healing orbs floating upward
+        const orbCols=['#34f5c5','#ffd85e','#6be8ff'];
+        for(let j=0;j<16;j++){
+          const f=(j*.17+t*.55)%1,a=j*2.4+t*.9,rad=60+(j%5)*32;
+          const ox=Math.cos(a)*rad,oy=-f*210+Math.sin(a)*rad*.35,or=5+(j%4)*3.5;
+          const og=ctx.createRadialGradient(ox-or*.3,oy-or*.3,1,ox,oy,or);
+          og.addColorStop(0,'#fff');og.addColorStop(.45,orbCols[j%3]+'cc');og.addColorStop(1,orbCols[j%3]+'00');
+          ctx.fillStyle=og;ctx.beginPath();ctx.arc(ox,oy,or,0,tau);ctx.fill();
+        }
+        ctx.restore();
       }else if(id==='oppenheimer'){
         if(t<1.2){
           const p=t/1.2;
           ctx.save();ctx.setTransform(1,0,0,1,0,0);
-          ctx.fillStyle=`rgba(10,10,14,${0.55*p})`;ctx.fillRect(0,0,960,600);
+          ctx.fillStyle=`rgba(6,6,10,${0.62*p})`;ctx.fillRect(0,0,960,600);
           ctx.restore();
-          ellipse(0,0,240*(1-p)+20,175*(1-p)+14,h,2.5);
-          flare(0,0,20+80*p,p>.75?h:c);
+          ellipse(0,0,245*(1-p)+18,176*(1-p)+13,h,2.2);
+          ellipse(0,0,200*(1-p)+10,144*(1-p)+7,c,1.6);
+          flare(0,0,22+86*p,p>.75?h:c);
         }else{
-          const ft=t-1.2,rise=sat(ft/.9);
-          if(ft<.26){
+          const ft=t-1.2,rise=1-Math.pow(1-sat(ft/1.05),3),cloudAlpha=sat((end-t)*1.6);
+          // Blinding initial thermal flash
+          if(ft<.32){
             ctx.save();ctx.setTransform(1,0,0,1,0,0);
-            ctx.fillStyle=`rgba(255,250,240,${1-ft/.26})`;ctx.fillRect(0,0,960,600);
+            ctx.fillStyle=`rgba(255,250,240,${Math.pow(1-ft/.32,1.6)})`;ctx.fillRect(0,0,960,600);
             ctx.restore();
           }
-          // Mushroom cloud silhouette rising over ground zero
-          const cloudAlpha=sat((end-t)*1.8)*.88;
+          // Helper for soft volumetric smoke/fire puff
+          const puff=(x,y,r,c0,c1,c2)=>{
+            const g=ctx.createRadialGradient(x-r*.18,y-r*.22,r*.06,x,y,r);
+            g.addColorStop(0,c0);g.addColorStop(.52,c1);g.addColorStop(1,c2);
+            ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill();
+          };
           ctx.save();ctx.globalAlpha*=cloudAlpha;
-          const stemH=155*rise,capW=135*(.3+.7*rise),capH=68*(.35+.65*rise);
-          ctx.fillStyle='#2b1b18';ctx.beginPath();ctx.moveTo(-36,6);ctx.quadraticCurveTo(-18,-stemH*.5,-24,-stemH);ctx.lineTo(24,-stemH);ctx.quadraticCurveTo(18,-stemH*.5,36,6);ctx.closePath();ctx.fill();
-          ctx.fillStyle='#ff6a1a';ctx.beginPath();ctx.ellipse(0,-stemH,capW,capH,0,0,tau);ctx.fill();
-          ctx.fillStyle='#fff3dc';ctx.beginPath();ctx.ellipse(0,-stemH-8,capW*.72,capH*.55,0,0,tau);ctx.fill();
-          ellipse(0,-stemH*.45,capW*.9,capH*.26,'#fff7eb',3);
+          // 1) Ground Mach-stem dust skirt
+          const dustR=215*(.25+.75*sat(ft/.75));
+          ctx.save();ctx.scale(1,.36);
+          for(let i=0;i<14;i++){
+            const a=i*tau/14+ft*.25,px=Math.cos(a)*dustR*.78,py=Math.sin(a)*dustR*.55;
+            puff(px,py,52+14*(i%3),'#7d5338cc','#382824aa','#1a121000');
+          }
           ctx.restore();
-          impact(ft,h,265);impact(ft-.08,c,215);impact(ft-.16,'#181214',145);
+          // 2) Rising volumetric stem column (dark outer smoke + incandescent inner core)
+          const stemH=185*rise;
+          for(let i=0;i<10;i++){
+            const f=i/9,y=-f*stemH,w=26+36*(1-f)*(1-f)+14*f*f;
+            const sw=Math.sin(i*1.9+ft*2.4)*9;
+            puff(sw-10,y,w*1.12,'#5e3422e0','#291a16cc','#120b0900');
+            puff(sw+10,y,w*1.05,'#8a4522d6','#361e18cc','#120b0900');
+            puff(sw,y,w*.78,'#fff4d9dd','#ff7722cc','#ff440000');
+          }
+          // 3) Wilson condensation vapor rings wrapping the stem
+          for(const [hf,rr] of [[.38,98],[.62,132]]){
+            const ra=sat((ft-.18)*2.5)*sat(1-ft*1.1);
+            if(ra>0){
+              ctx.save();ctx.globalAlpha*=.68*ra;
+              ellipse(0,-stemH*hf,rr*(.65+.55*sat(ft/1.1)),rr*.17,'#f8fbff',12);
+              ellipse(0,-stemH*hf,rr*(.65+.55*sat(ft/1.1)),rr*.17,'#ffffff',4);
+              ctx.restore();
+            }
+          }
+          // 4) Toroidal volumetric mushroom cap (dark underbelly -> amber fire -> blinding crest)
+          const capY=-stemH-12,capW=155*(.28+.72*rise),capH=72*(.3+.7*rise);
+          // Shadow underbelly skirt
+          for(let i=0;i<14;i++){
+            const a=i*tau/14,px=Math.cos(a)*capW*.76,py=capY+20+Math.sin(a)*capH*.26;
+            puff(px,py,38+12*(i%3),'#693521e6','#261614dd','#0f080700');
+          }
+          // Mid incandescent fire billows
+          for(let i=0;i<12;i++){
+            const a=i*tau/12+.2,px=Math.cos(a)*capW*.62,py=capY-4+Math.sin(a)*capH*.32;
+            puff(px,py,46+14*(i%2),'#ffcf77ee','#ff5c14d8','#801a0000');
+          }
+          // Top blinding dome crest
+          for(let i=0;i<9;i++){
+            const f=(i-4)/4,px=f*capW*.56,py=capY-capH*.34+f*f*22;
+            puff(px,py,48-Math.abs(f)*14,'#fffff2f2','#ffaa44cc','#ff660000');
+          }
+          // 5) Rising hot ash & embers
+          for(let i=0;i<24;i++){
+            const a=i*2.4,d=capW*(.35+.95*((i*.38+ft*.55)%1));
+            const ex=Math.cos(a)*d,ey=capY-ft*38+Math.sin(a)*capH*.8+(i%5)*14;
+            ctx.fillStyle=i%3?'#ffb347':'#fff4cc';
+            ctx.fillRect(ex,ey,3,3);
+          }
+          ctx.restore();
+          impact(ft,h,265);impact(ft-.1,c,220);
         }
       }
       ctx.restore();
