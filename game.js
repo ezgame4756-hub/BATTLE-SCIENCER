@@ -1502,6 +1502,23 @@
     sp.style.left=clamp(touchPrefs.skillPos.x,sHalfX,100-sHalfX)+'%';
     sp.style.top=clamp(touchPrefs.skillPos.y,sHalfY,100-sHalfY)+'%';
     sp.style.bottom='auto';
+    if(inGame&&player&&!tc.hidden){
+      const atk=sp.querySelector('.atk'),s1=sp.querySelector('.s1'),s2=sp.querySelector('.s2'),ult=sp.querySelector('.ult');
+      const setBtn=(el,label,ratio,cooling,ready)=>{
+        if(!el)return;
+        if(el.textContent!==label)el.textContent=label;
+        el.style.setProperty('--p',String(Math.round(clamp(ratio,0,1)*100)));
+        el.classList.toggle('cooling',cooling);
+        el.classList.toggle('ready',ready);
+      };
+      const shotCd=player.shot||0,bCd=player.buffCd||0,fCd=player.fieldCd||0,en=Math.floor(player.energy||0);
+      const bMax=academy[selectedCharacter]?.[7]||config.buffCooldown;
+      const fMax=academy[selectedCharacter]?.[8]||config.fieldCooldown;
+      setBtn(atk,shotCd>.05?shotCd.toFixed(1):'공격',shotCd>.05?shotCd/.7:0,shotCd>.05,shotCd<=.05);
+      setBtn(s1,bCd>.05?bCd.toFixed(1):'스킬 1',bCd>.05?bCd/Math.max(1,bMax):0,bCd>.05,bCd<=.05);
+      setBtn(s2,fCd>.05?fCd.toFixed(1):'스킬 2',fCd>.05?fCd/Math.max(1,fMax):0,fCd>.05,fCd<=.05);
+      setBtn(ult,en>=100?'궁극기':en+'%',en/100,false,en>=100);
+    }
   }
   // Prevent unwanted browser selection, drag-save, context menus & pull-to-refresh
   window.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault();});
