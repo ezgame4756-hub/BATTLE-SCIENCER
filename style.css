@@ -120,3 +120,17 @@ dialog button:disabled{opacity:.4;cursor:default}
 #roomList{max-height:220px;overflow:auto;color:#b4d4e5;font-size:14px}
 .public-row{padding:10px 12px;background:#061526;border-radius:8px;margin-bottom:6px}
 .public-row span{overflow-wrap:anywhere;flex:1}
+
+.room-options,.room-options label{display:flex;align-items:center;gap:8px}
+.room-options{justify-content:space-between;margin-top:14px;font-size:14px}
+.room-options label{margin:0}
+#readyCount,.team-box .prepared small{color:#75ffce}
+.team-box li{gap:4px;flex-wrap:wrap;overflow-wrap:anywhere}
+.team-box .ai-slot{color:#8ccbe4;border:1px dashed #316087}
+#readyMatch,#startMatch:enabled{background:#ffda70;color:#061526;border-color:#ffda70}
+#readyMatch[aria-pressed=true]{background:#0a454b;color:#85ffe0;border-color:#85ffe0}
+.room-actions{flex-wrap:wrap}
+.room-actions button{min-width:105px;padding:12px 6px}
+
+#watchExit{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:2;background:#072834;color:#86fff1;border:1px solid #86fff1;border-radius:8px;padding:8px 12px}
+.public-row button.watch{background:#83fff1;border-color:#83fff1}

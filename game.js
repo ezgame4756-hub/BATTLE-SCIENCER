@@ -9,7 +9,7 @@
   const fx=window.createSkillEffects(ctx);
   const finales=window.createFinales(ctx);
   const sfx=window.createBattleAudio();
-  let pendingFinale=null,flash=0;
+  let pendingFinale=null,flash=0,spectating=false,previousHero='',nextView=0;
   const title = document.querySelector('#title-screen');
   document.querySelector('#start-game').onclick = () => { title.classList.add('closed'); document.querySelector('main').inert=false; reset(); }; 
   const walls = [{x:350,y:130,w:42,h:155},{x:568,y:315,w:42,h:155},{x:455,y:255,w:50,h:90}];
@@ -29,27 +29,30 @@
   window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!e.repeat)toggle()});
   function impact(unit,damage,big=false){
     unit.hitAt=elapsed;hits.push({x:unit.x,y:unit.y,damage,big,t:0,color:unit===player?'#ff7668':(unit.character||selectedCharacter)==='curie'?'#8cff72':big?'#ffcf43':'#65faff'});
-    freeze=big?.085:.026;
+    if(!onlineMode)freeze=big?.085:.026;
     sfx.play(big?'hit:.74':'hit:1.17',big?.49:.23);
   }
   function createUnit(opts){
     return {id:opts.id||'local',name:opts.name||'',character:opts.character||'einstein',team:opts.team??0,isPlayer:!!opts.isPlayer,isBot:!!opts.isBot,x:opts.x??155,y:opts.y??300,tx:opts.x??155,ty:opts.y??300,r:opts.r??17,hp:opts.hp??config.hp,maxHp:opts.maxHp??config.hp,dx:opts.dx??1,dy:0,shot:opts.shot??0,buff:0,buffCd:0,fieldCd:0,energy:100,vx:0,vy:0,walk:0,trail:[],animation:'',animationTime:0,marks:0,markTime:0,move:0,strafe:1,punch:null,pendingCurie:false};
   }
   function reset(onlineRoster=null){
+    document.getElementById('resultHome').hidden=true;
+    document.getElementById('again').dataset.watch=String(spectating);
     document.getElementById('restart').hidden=!!onlineRoster;
-    document.getElementById('again').textContent=onlineRoster?'메인으로 →':'다시 도전하기 →';
+    document.getElementById('again').textContent=onlineRoster?'방으로 돌아가기 →':'다시 도전하기 →';
     pendingFinale=null;flash=0;finales.reset();sfx.stop();fx.reset();scienceFX.length=0;nextGolemSync=0;pulses.length=0;if(paused)toggle();intro=0;pendingCurie=false;explosions=[];punches=[];canvas.style.transform="";
     if(Array.isArray(onlineRoster)&&onlineRoster.length){
-      onlineMode=true;
+      onlineMode=true;expectedInMatch=true;
       const myId=window.battleNet?.state.myId||'local';
       const counts=[0,0];
       units=onlineRoster.map(m=>{
         const idx=counts[m.team]++;
         const ySlots=[300,180,420];
         const x=m.team===0?155:805,y=ySlots[idx%3];
-        return createUnit({id:m.id,name:m.name,character:m.character||'einstein',team:m.team,isPlayer:m.id===myId,x,y,dx:m.team===0?1:-1,hp:config.hp,maxHp:config.hp});
+        return createUnit({id:m.id,name:m.name,character:m.character||'einstein',team:m.team,isPlayer:m.id===myId,isBot:m.isBot,x,y,dx:m.team===0?1:-1,hp:config.hp,maxHp:config.hp});
       });
       player=units.find(u=>u.isPlayer)||units[0];
+      if(spectating)player.isPlayer=true;
       enemy=units.find(u=>u.team!==player.team)||units[1]||player;
       selectedCharacter=player.character;
       if(window.battle3D)window.battle3D.selectCharacter(selectedCharacter);
@@ -96,7 +99,9 @@
   const canResolveDamage=()=>!onlineMode||Boolean(window.battleNet?.state.isHost);
   function applyDamage(target,damage,big=false,marksDelta=0,resetMarks=false){
     if(!canResolveDamage())return;
-    if(target.armor)damage=Math.ceil(damage*.4);
+    // Host applies the strongest reduction once, regardless of cut-in preferences.
+    if(target.guardUntil>elapsed)damage=Math.ceil(damage/5);
+    else if(target.armor)damage=Math.ceil(damage*.4);
     target.hp=Math.max(0,target.hp-damage);
     if(resetMarks){target.marks=0;target.markTime=0;}
     else if(marksDelta){target.marks=Math.min(10,target.marks+marksDelta);target.markTime=6;}
@@ -115,7 +120,14 @@
       return {id:u.id,energy:u.energy,cd:u.buffCd,bot:g?.hp>0?
         [Math.round(g.x),Math.round(g.y),g.hp,g.awake,g.dx,g.dy]:null};
     });
-    if(states.length)window.battleNet.sendGame({type:'golems',states});
+    const bots=units.filter(u=>u.isBot&&u.hp>0).map(u=>[u.id,Math.round(u.x),Math.round(u.y),u.dx,u.dy,u.shots||0]);
+    let view;
+    if(net.state.viewers&&net.state.members[0]?.isPublic&&elapsed>=nextView){
+      nextView=elapsed+.65;
+      view=units.map(({id,name,character,team,isBot,x,y,dx,dy,hp,marks,energy,buff,guardUntil})=>
+        ({id,name,character,team,isBot,x,y,dx,dy,hp,marks,energy,buff,guard:Math.max(0,(guardUntil||0)-elapsed)}));
+    }
+    if(states.length||bots.length||view)net.sendGame({type:'golems',states,bots,view});
   }
   function pulseAt(a,r,duration=.48){
     pulses.push({x:a.x,y:a.y,r,duration,start:elapsed});
@@ -156,7 +168,7 @@
       pulseAt(u,65);slam(g,110,65,.7);
     }else if(code==='Numpad6'&&(remote||u.energy>=100)&&!g?.awake){
       u.energy=0;g??=summon(u);g.awake=6;u.buffCd=0;
-      if(u===player&&sceneOn.checked)intro=1.15;
+      if(u===player&&sceneOn.checked)intro=cutDuration();
       pulseAt(g,155,.8);
     }else return false;
     u.castAt=elapsed;return true;
@@ -295,7 +307,7 @@
     if(k===1)u.fieldCd=def[8];
     if(k===2){
       u.energy=0;
-      if(u===player&&sceneOn.checked)intro=1.15;
+      if(u===player&&sceneOn.checked)intro=cutDuration();
       effect(u,'wave',u,145,.55);
     }
 
@@ -420,7 +432,11 @@
       unit.fieldCd=10;unit.cast='field';unit.castAt=elapsed;
       detonate(target,23);return true;
     }
-    if(code==='Numpad6'){if(unit.energy>=100&&!unit.pendingCurie){unit.energy=0;unit.cast='boost';unit.castAt=elapsed;unit.pendingCurie=true;if(unit===player){pendingCurie=true;intro=sceneOn.checked?cutDuration():0;if(!intro)releaseCurie(unit);}else{releaseCurie(unit);}return true;}return false;}
+    if(code==='Numpad6'){if(unit.energy>=100&&!unit.pendingCurie){unit.energy=0;unit.cast='boost';unit.castAt=elapsed;unit.pendingCurie=true;if(onlineMode){
+        unit.releaseAt=elapsed+cutDuration();
+        if(unit===player&&sceneOn.checked)intro=cutDuration();
+      }else if(unit===player){pendingCurie=true;intro=sceneOn.checked?cutDuration():0;if(!intro)releaseCurie(unit);}else releaseCurie(unit);
+      return true;}return false;}
     return false;
   }
   function releaseCurie(unit=player){
@@ -448,6 +464,9 @@
     }
     if(triggered){
       const key={'Numpad8':1,'Numpad9':2,'Numpad6':3}[code];
+      if(key===3&&onlineMode){
+        unit.guardUntil=elapsed+cutDuration()+(unit.punch?config.punchWindup+.55:0);
+      }
       fx.emit(unit,key,origin,aim(unit,enemiesOf(unit)));
       if(key!==3)sfx.skill(unit,key);
       else if(char==='einstein')sfx.play('rise',unit.isPlayer?.6:.32);
@@ -461,40 +480,73 @@
       window.battleNet.sendAction(code,{x:Math.round(unit.x),y:Math.round(unit.y),dx:unit.dx,dy:unit.dy});
     }
   }
-  function action(code){if(ended||paused||intro||!title.classList.contains("closed"))return;performAction(player,code,false);}
+  function action(code){if(spectating||ended||paused||intro||!title.classList.contains("closed"))return;performAction(player,code,false);}
   window.addEventListener('keydown',e=>{
-    if(!title.classList.contains('closed')||paused||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(spectating||!title.classList.contains('closed')||paused||e.ctrlKey||e.metaKey||e.altKey)return;
     const code=base[layout.indexOf(e.code)];
     if(!code)return;
     e.preventDefault();if(!e.repeat)action(code);keys.add(code);
   });
   window.addEventListener('keyup',e=>keys.delete(base[layout.indexOf(e.code)]));window.addEventListener('blur',()=>keys.clear());
   document.querySelector('#restart').onclick=()=>onlineMode?by('home').click():reset();
-  document.querySelector('#again').onclick=()=>onlineMode?by('home').click():reset();
+  document.querySelector('#resultHome').onclick=()=>by('home').click();
+  document.querySelector('#again').onclick=()=>{
+    if(!onlineMode)return reset();
+    if(!net.state.connected&&by('again').dataset.watch==='true'){by('home').click();showLobby();return;}
+    if(!net.state.connected)return by('home').click();
+    reset();title.classList.remove('closed');document.querySelector('main').inert=true;
+    book.showModal();renderRoom(net.state);
+  };
   function burst(x,y,color){for(let i=0;i<9;i++){const a=Math.random()*Math.PI*2,s=25+Math.random()*90;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.35,color});}}
   function finish(win){
     if(ended)return;
     if(onlineMode){
       ended=true;paused=false;pauseMenu.classList.add('hidden');keys.clear();
       intro=0;pendingFinale=null;sfx.stop();
-      clearRoom();
+      if(spectating){
+        ui.result.textContent=win==null?'관전 종료':win?'블루 팀 승리':'레드 팀 승리';
+        ui['result-detail'].textContent='관전이 끝났어요.';
+        ui.overlay.classList.remove('hidden');by('again').textContent='공개 방 목록 →';
+        clearRoom();return;
+      }
+      const keep=net.state.connected&&net.state.hostId===expectedHost;
+      if(keep){if(net.state.isHost){net.unlist();net.updateProfile({playing:false,ready:false});}}
+      else clearRoom();
+      by('resultHome').hidden=!keep;
+      by('again').textContent=keep?'방으로 돌아가기 →':'메인으로 →';
       ui.result.textContent=win==null?'대전 중단':win?'승리!':'패배';
-      ui['result-detail'].textContent=win==null?'참가자가 나갔거나 연결이 끊겨 대전을 종료했어요.':'대전이 끝나 방에서 나왔어요.';
+      ui['result-detail'].textContent=win==null?'참가자가 나갔거나 연결이 끊겨 대전을 종료했어요.':'대전이 끝났어요. 다시 레디를 눌러 재대결할 수 있어요.';
       ui.overlay.classList.remove('hidden');
       return;
     }
     ended=true;keys.clear();ui.result.textContent=win?'실험 성공!':'다시 도전!';ui['result-detail'].textContent=win?'훈련 상대를 쓰러뜨렸어요.':'훈련 상대에게 쓰러졌어요.';ui.overlay.classList.remove('hidden');}
+  function updateTeammate(u,dt){
+    const targets=enemiesOf(u).sort((a,b)=>dist(u,a)-dist(u,b));
+    const visible=targets.find(t=>visibleFrom(u.x,u.y,t)),target=visible||targets[0];
+    if(!target)return;
+    const d=Math.max(1,dist(u,target));
+    u.dx=(target.x-u.x)/d;u.dy=(target.y-u.y)/d;
+    const side=u.y<300?-1:1;
+    const radial=d>360?1:d<165?-.6:0;
+    const strafe=.45*Math.sin(elapsed*2+u.team);
+    const speed=135*(u.slow?.48:1)*(fields.some(f=>f.team!==u.team&&dist(u,f)<f.r)?.75:1);
+    u.vx=speed*(visible?radial*u.dx-strafe*u.dy:u.dx*.6);
+    u.vy=speed*(visible?radial*u.dy+strafe*u.dx:side);
+    move(u,u.vx*dt,u.vy*dt);u.walk+=Math.hypot(u.vx,u.vy)*dt*.065;
+    if(visible&&d<630&&u.shot<=0){fire(u);u.shot=.8;u.shots=(u.shots||0)+1;}
+  }
   function update(dt){
     if(ended||!title.classList.contains('closed'))return;elapsed+=dt;
     flash=Math.max(0,flash-dt);finales.tick(dt);fx.tick(dt);tickScience(dt);
     const smoothing=1-Math.exp(-14*dt);
     for(const u of units){
       u.animationTime=Math.max(0,u.animationTime-dt);if(!u.animationTime)u.animation='';
+      if(onlineMode&&u.pendingCurie&&elapsed>=u.releaseAt)releaseCurie(u);
       if(u.markTime>0){u.markTime=Math.max(0,u.markTime-dt);if(!u.markTime)u.marks=0;}
       for(const key of ['shot','buff','buffCd','fieldCd'])u[key]=Math.max(0,u[key]-dt);
       if(u.hp<=0){u.vx=u.vy=0;continue;}
       if(u.stun>0){u.stun=Math.max(0,u.stun-dt);u.vx=u.vy=0;continue;}
-      if(u.isPlayer){
+      if(u.isPlayer&&!spectating){
         let mx=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),my=(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0);
         if(u.punch){mx=my=0;u.vx=u.vy=0;}if(mx||my){const n=length(mx,my);u.dx=mx/n;u.dy=my/n;}
         const speed=config.speed*(u.frenzy?1.35:1)*(u.slow?.48:1);
@@ -505,11 +557,16 @@
           fire(u);
           if(onlineMode&&window.battleNet)window.battleNet.sendAction('Numpad7',{x:Math.round(u.x),y:Math.round(u.y),dx:u.dx,dy:u.dy});
         }
-      }else if(u.isBot){
+      }else if(u.isBot&&onlineMode&&canResolveDamage()){
+        updateTeammate(u,dt);
+      }else if(u.isBot&&!onlineMode){
         const ex=player.x-u.x,ey=player.y-u.y,dist=length(ex,ey);u.dx=ex/dist;u.dy=ey/dist;u.move-=dt;if(u.move<=0){u.strafe=Math.random()<.5?-1:1;u.move=1.2+Math.random()*1.4;}
         let speed=95*(u.slow?.48:1)*(fields.some(f=>f.team!==u.team&&Math.hypot(u.x-f.x,u.y-f.y)<f.r)?.75:1), radial=dist>410?1:dist<240?-1:0;move(u,(u.dx*radial-u.dy*.5*u.strafe)*speed*dt,(u.dy*radial+u.dx*.5*u.strafe)*speed*dt);if(u.shot<=0)fire(u,true);
       }else{
-        u.x+=(u.tx-u.x)*smoothing;u.y+=(u.ty-u.y)*smoothing;
+        // Predict up to one packet interval, then settle on the last confirmed position.
+        const age=elapsed-(u.sampleAt??-1);
+        const lead=Math.max(0,Math.min(.085,age+.035,.2-age));
+        u.x+=(u.tx+u.vx*lead-u.x)*smoothing;u.y+=(u.ty+u.vy*lead-u.y)*smoothing;
         u.walk+=Math.hypot(u.vx,u.vy)*dt*.065;
       }
       if(u.buff>0){
@@ -566,8 +623,8 @@
     }
     bullets=bullets.filter(b=>b.life>0);
     for(const p of punches){
-      if(p.windup>0){p.windup=Math.max(0,p.windup-dt);if(p.windup===0){if(p.owner===player)intro=sceneOn.checked?cutDuration():0;prepareFinale(p.owner);}}
-      if(p.windup<=0){
+      if(p.windup>0){p.windup=Math.max(0,p.windup-dt);if(p.windup===0){if(onlineMode)p.releaseAt=elapsed+cutDuration();if(p.owner===player)intro=sceneOn.checked?cutDuration():0;prepareFinale(p.owner);}}
+      if(p.windup<=0&&!(p.releaseAt>elapsed)){
         if(!(p.owner===player&&intro))p.life=Math.max(0,p.life-dt);
         const reach=config.punchRange*Math.min(1,(.55-p.life)/.36);
         for(const target of combatants()){
@@ -678,7 +735,7 @@
     }
     [ui.basic,ui.buff,ui.field,ui.ultimate].forEach((el,i)=>{
       const value=i===3&&!player.golem?.awake&&player.energy<100?player.energy+'%':el.textContent;
-      cells[i].lastChild.textContent=value;
+      if(cells[i].lastChild.textContent!==value)cells[i].lastChild.textContent=value;
       cells[i].classList.toggle('ready',value==='준비'||value==='사용 가능');
     });
     ctx.save();ctx.textAlign='center';ctx.lineJoin='round';
@@ -1002,15 +1059,20 @@
       ctx.save();
       for(const unit of combatants()){
         if(unit.hp<=0)continue;
-        const max=unit.maxHp||config.hp,color=unit.team===player.team?'#69e8e3':'#ff8077',label=unit.isPlayer?(displayName()):(unit.name||heroNames[unit.character]||'상대');
+        const max=unit.maxHp||config.hp,color=unit.team===player.team?'#69e8e3':'#ff8077',label=unit.isPlayer&&!spectating?(displayName()):(unit.name||heroNames[unit.character]||'상대');
         if(unit.character==='golem')unit.height=unit.awake?3.15:2.45;
-        const pos=window.battle3D.project(unit);ctx.textAlign='center';ctx.font='bold 12px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#10232b';ctx.strokeText(label,pos.x,pos.y-10);ctx.fillStyle='#fff';ctx.fillText(label,pos.x,pos.y-10);ctx.fillStyle='#152d37';ctx.fillRect(pos.x-27,pos.y-4,54,6);ctx.fillStyle=color;ctx.fillRect(pos.x-26,pos.y-3,52*Math.max(0,unit.hp)/max,4);if(unit.marks){ctx.fillStyle='#a4ff6a';ctx.font='bold 14px sans-serif';ctx.fillText('☢ '+unit.marks+'/10',pos.x,pos.y-24);}ctx.textAlign='left';
+        const pos=window.battle3D.project(unit);
+        if(unit.guardUntil>elapsed){
+          ctx.textAlign='center';ctx.font='bold 13px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#071526';
+          ctx.strokeText('피해 감소 80%',pos.x,pos.y-39);ctx.fillStyle='#81fff5';ctx.fillText('피해 감소 80%',pos.x,pos.y-39);
+        }
+        ctx.textAlign='center';ctx.font='bold 12px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#10232b';ctx.strokeText(label,pos.x,pos.y-10);ctx.fillStyle='#fff';ctx.fillText(label,pos.x,pos.y-10);ctx.fillStyle='#152d37';ctx.fillRect(pos.x-27,pos.y-4,54,6);ctx.fillStyle=color;ctx.fillRect(pos.x-26,pos.y-3,52*Math.max(0,unit.hp)/max,4);if(unit.marks){ctx.fillStyle='#a4ff6a';ctx.font='bold 14px sans-serif';ctx.fillText('☢ '+unit.marks+'/10',pos.x,pos.y-24);}ctx.textAlign='left';
       }
       ctx.restore();
     }
     ctx.save();ctx.textAlign='center';ctx.lineJoin='round';
     const topEnemy=enemiesOf(player)[0]||enemy;
-    for(const [u,max,x,c,nm] of [[player,player.maxHp||config.hp,24,'#56f4e9',displayName()],[topEnemy,topEnemy.maxHp||99999,656,'#ff6777',topEnemy.name||(onlineMode?heroNames[topEnemy.character]:'훈련 상대')]]){
+    for(const [u,max,x,c,nm] of [[player,player.maxHp||config.hp,24,'#56f4e9',spectating?player.name:displayName()],[topEnemy,topEnemy.maxHp||99999,656,'#ff6777',topEnemy.name||(onlineMode?heroNames[topEnemy.character]:'훈련 상대')]]){
       ctx.fillStyle='#091831';ctx.fillRect(x,17,280,24);ctx.fillStyle=c;
       ctx.fillRect(x+3,20,274*Math.max(0,u.hp)/max,18);
       label(nm+'   '+Math.max(0,Math.ceil(u.hp))+' / '+max,x+140,35,16,'white');
@@ -1167,6 +1229,7 @@
   };
   // 온라인 대전 로비 & Supabase Realtime 연동
   const net=window.battleNet;
+  let missingTimer=0,watchTimer=0,expectedInMatch=false;
   let lobbyRequest=0, expectedHost='';
   function refreshRooms(){
     by('roomList').textContent='공개 방을 찾고 있어요…';
@@ -1181,15 +1244,19 @@
     for(const r of rooms){
       const row=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
       row.className='public-row';
+      row.dataset.host=r.host;
       label.textContent=r.name.slice(0,24)+' 님의 방 · '+(r.mode==='3v3'?'3 대 3':'1 대 1')+' · '+r.count+'/'+(r.mode==='3v3'?6:2);
-      button.type='button';button.textContent='입장';
+      button.type='button';button.textContent=r.playing?'관전':'입장';
+      if(r.playing){label.textContent+=' · 대전 중';button.className='watch';}
       button.onclick=()=>enterRoom(r.code,false,r);
       row.append(label,button);list.append(row);
     }
   });
   net.on('listingError',()=>{by('lobbyNotice').textContent='공개 목록 등록 실패 · 코드로 입장할 수 있어요.';});
   function clearRoom(message=''){
+    clearTimeout(watchTimer);clearTimeout(missingTimer);missingTimer=0;expectedInMatch=false;
     lobbyRequest++;expectedHost="";
+    if(spectating){selectedCharacter=previousHero;spectating=false;by('watchExit').hidden=true;by('hud').hidden=false;}
     net?.stopBrowsing();
     net?.leaveRoom();
     by('lobby-room').hidden=true;by('lobby-connect').hidden=false;
@@ -1199,7 +1266,10 @@
     if(book.open&&!by('lobby').hidden)refreshRooms();
   }
   function interrupted(){
-    if(onlineMode&&!ended)finish(null);
+    if(onlineMode&&ended){
+      clearRoom();by('resultHome').hidden=true;by('again').textContent='메인으로 →';
+      ui['result-detail'].textContent='방이 닫혔어요.';
+    }else if(onlineMode)finish(null);
     else clearRoom('연결이 끊겼어요. 다시 입장해 주세요.');
   }
   window.addEventListener('pageshow',e=>{
@@ -1226,11 +1296,23 @@
     const request=++lobbyRequest;
     net.stopBrowsing();
     expectedHost=listed?.host||'';
+    spectating=!!listed?.playing;
+    if(spectating)previousHero=selectedCharacter;
+    by('readyMatch').disabled=true;by('switchTeam').disabled=true;
     const isPublic=creator&&by('publicRoom').checked;
     by('lobbyNotice').textContent='방에 연결 중...';
     try{
-      const joined=await net.joinRoom(code,{name:displayName(),character:selectedCharacter,team:creator?0:listed?.nextTeam??1,creator,isPublic,mode:document.querySelector(".mode-btn.active").dataset.mode});
+      const joined=await net.joinRoom(code,{name:displayName(),character:selectedCharacter,team:creator?0:listed?.nextTeam??1,spectator:spectating,creator,isPublic,fillAI:false,revision:0,ready:false,mode:document.querySelector(".mode-btn.active").dataset.mode});
       if(!joined||request!==lobbyRequest)return;
+      if(spectating){
+        if(!onlineMode){
+          by('lobbyNotice').textContent='관전 연결 중…';
+          watchTimer=setTimeout(()=>{
+            if(request===lobbyRequest&&!onlineMode)clearRoom('진행 중인 경기 정보를 받지 못했어요.');
+          },10000);
+        }
+        return;
+      }
       by('lobby-connect').hidden=true;by('lobby-room').hidden=false;
       by('roomLabel').textContent=net.state.roomCode;
       by('roomModeLabel').textContent=matchMode==='3v3'?'3 대 3':'1 대 1';
@@ -1247,38 +1329,77 @@
     enterRoom(code);
   };
   by('leaveRoom').onclick=()=>clearRoom();
+  const prepared=(m,host)=>m.ready===true&&m.readyRevision===host.revision&&!m.playing;
+  function canStart({members,isHost}){
+    const host=members[0],size=host?.mode==='3v3'?3:1;
+    if(!isHost||!host?.creator||!members.every(m=>prepared(m,host)))return false;
+    return [0,1].every(team=>{
+      const n=members.filter(m=>m.team===team).length;
+      return n<=size&&(n>0||host.fillAI);
+    });
+  }
+  by('readyMatch').onclick=()=>{
+    const {members,myId}=net.state,me=members.find(m=>m.id===myId);
+    if(!me||onlineMode||missingTimer)return;
+    net.updateProfile({ready:!prepared(me,members[0]),readyRevision:members[0].revision});
+  };
+  by('fillAI').onchange=()=>{
+    const {members,isHost}=net.state;
+    if(!isHost||onlineMode)return;
+    net.updateProfile({fillAI:by('fillAI').checked,ready:false,revision:members[0].revision+1});
+  };
   by('switchTeam').onclick=async()=>{
     if(!net||!net.state.connected)return;
     const me=net.state.members.find(m=>m.id===net.state.myId);
     const nextTeam=me?.team===0?1:0;
-    await net.updateProfile({team:nextTeam});
+    await net.updateProfile({team:nextTeam,ready:false});
   };
   by('startMatch').onclick=()=>{
-    if(!net||!net.state.isHost)return;
+    if(onlineMode||missingTimer||!canStart(net.state))return;
     const roster=net.state.members.map(m=>({id:m.id,name:m.name,character:m.character,team:m.team??0}));
-    net.unlist();
+    if(net.state.members[0].fillAI){
+      for(const team of [0,1]){
+        const size=matchMode==='3v3'?3:1;
+        for(let i=roster.filter(m=>m.team===team).length;i<size;i++)
+          roster.push({id:'ai-'+team+'-'+i,name:'AI '+(team*size+i+1),team,character:'einstein',isBot:true});
+      }
+    }
+    const host=net.state.members[0];
+    if(host.isPublic)net.advertise({code:net.state.roomCode,host:host.id,name:host.name,mode:matchMode,count:net.state.members.length,playing:true});
+    nextView=0;
     net.sendGame({type:'start',mode:matchMode,roster});
-    net.updateProfile({playing:true});
     book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(roster);
+    net.updateProfile({playing:true,ready:false,revision:host.revision+1});
   };
-  if(net){
-    net.on('disconnect',interrupted);
-    net.on('presence',({members,hostId,isHost,myId})=>{
-      if(onlineMode){
-        if(!ended&&units.some(u=>!members.some(m=>m.id===u.id)))interrupted();
+  function renderRoom({members,hostId,isHost,myId}){
+      const missing=!members[0]?.creator||(expectedHost&&hostId!==expectedHost)||
+        (onlineMode&&!ended&&units.some(u=>!u.isBot&&!members.some(m=>m.id===u.id)));
+      if(missing){
+        by('startMatch').disabled=true;
+        if(!missingTimer)missingTimer=setTimeout(()=>{
+          missingTimer=0;
+          if(onlineMode)interrupted();else clearRoom('방이 닫혔거나 존재하지 않아요.');
+        },expectedHost&&onlineMode?2200:8500);
+        return;
+      }
+      clearTimeout(missingTimer);missingTimer=0;
+      if(onlineMode)return;
+      if(spectating){
+        if(!members[0].isPublic)return clearRoom('공개 방만 관전할 수 있어요.');
         return;
       }
       if(!members.some(m=>m.id===myId))return;
+      by('readyMatch').disabled=false;by('switchTeam').disabled=false;
       const host=members[0];
-      if(!host?.creator||expectedHost&&expectedHost!==hostId)return clearRoom('방이 닫혔거나 존재하지 않아요.');
-      if(host.playing)return clearRoom('이미 대전이 시작된 방이에요.');
+
+      if(host.playing&&!expectedInMatch)return clearRoom('이미 대전이 시작된 방이에요.');
       if(!isHost&&members.some(m=>m.id===myId&&m.creator))return clearRoom('이미 사용 중인 방 코드예요.');
       expectedHost=hostId;
       matchMode=host.mode==='3v3'?'3v3':'1v1';
       const limit=matchMode==='3v3'?6:2;
       if(members.findIndex(m=>m.id===myId)>=limit)return clearRoom('정원이 찼어요.');
       const blue=members.filter(m=>m.team===0).length;
-      if(isHost&&host.isPublic)net.advertise({code:net.state.roomCode,host:myId,name:host.name,mode:matchMode,count:members.length,nextTeam:blue>members.length-blue?1:0});
+      if(isHost&&host.isPublic&&!host.playing)net.advertise({code:net.state.roomCode,host:myId,name:host.name,mode:matchMode,count:members.length,nextTeam:blue>members.length-blue?1:0});
       by('roomModeLabel').textContent=matchMode==='3v3'?'3 대 3':'1 대 1';
       by('lobbyNotice').textContent=(host.isPublic?'공개 방':'비공개 방')+' · '+members.length+'/'+limit+'명';
       const t0=by('team0'),t1=by('team1');t0.innerHTML='';t1.innerHTML='';
@@ -1286,34 +1407,69 @@
         const li=document.createElement('li');
         const memberName=document.createElement('span'),heroLabel=document.createElement('small');
         memberName.textContent=(m.name||'플레이어')+(m.id===hostId?' ★':'')+(m.id===myId?' (나)':'');
-        heroLabel.textContent=heroNames[m.character]||heroNames.einstein;
+        li.classList.toggle('prepared',prepared(m,host));
+        heroLabel.textContent=(heroNames[m.character]||heroNames.einstein)+(prepared(m,host)?' · ✓ 레디':' · 대기');
         li.append(memberName,heroLabel);
         (m.team===1?t1:t0).append(li);
       }
-      by('startMatch').disabled=!isHost||!blue||blue===members.length||Math.max(blue,members.length-blue)>limit/2;
+      by('fillAI').checked=!!host.fillAI;by('fillAI').disabled=!isHost;
+      if(host.fillAI)for(const team of [t0,t1]){
+        while(team.children.length<limit/2){
+          const li=document.createElement('li');li.className='ai-slot';li.textContent='AI · 아인슈타인';team.append(li);
+        }
+      }
+      const ready=prepared(members.find(m=>m.id===myId),host);
+      by('readyMatch').textContent=ready?'레디 취소':'레디';
+      by('readyMatch').setAttribute('aria-pressed',String(ready));
+      by('readyCount').textContent='레디 '+members.filter(m=>prepared(m,host)).length+' / '+members.length;
+      by('startMatch').disabled=!canStart(net.state);
       by('startMatch').textContent=isHost?'대전 시작':'방장만 시작 가능';
-    });
+      if(Math.max(blue,members.length-blue)>limit/2)by('lobbyNotice').textContent='한 팀의 인원이 너무 많아요. 팀을 변경해 주세요.';
+      else if(!host.fillAI&&(!blue||blue===members.length))by('lobbyNotice').textContent+=' · 양 팀에 한 명 이상 필요해요.';
+  }
+  if(net){
+    net.on('disconnect',interrupted);
+    net.on('presence',renderRoom);
     net.on('move',p=>{
-      if(!onlineMode)return;
-      const u=units.find(x=>x.id===p.id);if(!u||u.isPlayer)return;
-      u.tx=p.x;u.ty=p.y;u.vx=p.vx;u.vy=p.vy;u.dx=p.dx;u.dy=p.dy;
+      if(!onlineMode||ended)return;
+      const u=units.find(x=>x.id===p.id);if(!u||(u.isPlayer&&!spectating))return;
+      u.sampleAt=elapsed;u.tx=p.x;u.ty=p.y;u.vx=p.vx;u.vy=p.vy;u.dx=p.dx;u.dy=p.dy;
     });
     net.on('action',p=>{
-      if(!onlineMode)return;
-      const u=units.find(x=>x.id===p.id);if(!u||u.isPlayer)return;
+      if(!onlineMode||ended)return;
+      const u=units.find(x=>x.id===p.id);if(!u||(u.isPlayer&&!spectating))return;
       if(p.x!=null){u.x=u.tx=p.x;u.y=u.ty=p.y;}
       if(p.dx!=null){u.dx=p.dx;u.dy=p.dy;}
       if(p.swapX!=null&&u.golem){u.golem.x=p.swapX;u.golem.y=p.swapY;}
       if(p.code==='Numpad7'){if(!u.stun)fire(u);}else performAction(u,p.code,true);
     });
     net.on('hit',p=>{
-      if(!onlineMode||net.state.isHost)return;
+      if(!onlineMode||ended||net.state.isHost)return;
       const target=combatants().find(x=>x.id===p.targetId);if(!target)return;
       target.stun=p.stun||0;target.hp=p.hp;target.marks=p.marks;target.markTime=p.markTime;
       impact(target,p.damage,p.big);
     });
+    by('watchExit').onclick=()=>{by('home').click();showLobby();};
     net.on('game',p=>{
+      if(spectating&&p.id===expectedHost&&p.id===net.state.hostId&&net.state.members[0]?.isPublic&&p.view?.length){
+        if(!onlineMode){
+          book.close();title.classList.add('closed');document.querySelector('main').inert=false;
+          clearTimeout(watchTimer);reset(p.view);by('watchExit').hidden=false;by('hud').hidden=true;
+        }
+        for(const v of p.view){
+          const u=units.find(m=>m.id===v.id);if(!u)continue;
+          if(!u.seen){u.x=v.x;u.y=v.y;u.seen=true;}
+          Object.assign(u,{tx:v.x,ty:v.y,dx:v.dx,dy:v.dy,hp:v.hp,marks:v.marks,energy:v.energy,buff:v.buff,guardUntil:elapsed+v.guard});
+        }
+      }
+      if(ended&&onlineMode)return;
       if(p.type==='golems'&&onlineMode&&!net.state.isHost&&p.id===net.state.hostId){
+        for(const [id,x,y,dx,dy,shots] of p.bots||[]){
+          const u=units.find(v=>v.isBot&&v.id===id);
+          if(!u||u.hp<=0)continue;
+          u.sampleAt=elapsed;u.vx=(x-u.tx)*8;u.vy=(y-u.ty)*8;u.tx=x;u.ty=y;u.dx=dx;u.dy=dy;
+          if(shots>(u.shots||0)){u.shots=shots;fire(u);}
+        }
         for(const state of p.states){
           const u=units.find(v=>v.id===state.id&&v.character==='turing');
           if(!u)continue;
@@ -1326,6 +1482,7 @@
         return;
       }
       if(p.id!==net.state.hostId)return;
+      if(p.type==='end'&&spectating&&!onlineMode)return clearRoom('대전이 종료됐어요.');
       if(p.type==='start'&&!onlineMode&&book.open&&p.roster?.some(m=>m.id===net.state.myId)){
         matchMode=p.mode||'1v1';book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(p.roster);
       }else if(p.type==='end'&&onlineMode){
@@ -1376,11 +1533,11 @@
       ctx.save();ctx.globalAlpha=rush*.42;ctx.fillStyle=accent;ctx.fillRect(0,0,W,H);ctx.restore();
     }
   }
-  function loop(t){if(last===undefined)last=t;const dt=Math.min((t-last)/1000,.05);last=t;if(!paused&&!ended&&title.classList.contains("closed")){
+  function loop(t){if(last===undefined)last=t;const dt=Math.min((t-last)/1000,.05);last=t;if((!paused||onlineMode)&&!ended&&title.classList.contains("closed")){
       if(intro>0){intro=Math.max(0,intro-dt);if(!intro){
         if(pendingCurie)releaseCurie();
         if(pendingFinale){ignite(pendingFinale);pendingFinale=null;}
-      }if(onlineMode&&(selectedCharacter==='turing'||academy[selectedCharacter]))update(dt);}else if(freeze>0)freeze-=dt;else update(dt);
+      }if(onlineMode)update(dt);}else if(freeze>0)freeze-=dt;else update(dt);
       for(const h of hits)h.t+=dt;for(const e of explosions)e.t+=dt;explosions=explosions.filter(e=>e.t<(e.ultimate?1.8:.75));
       hits=hits.filter(h=>h.t<.52);
     }

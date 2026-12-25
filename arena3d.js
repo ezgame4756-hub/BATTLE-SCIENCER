@@ -117,6 +117,7 @@ try {
   const targetRing=new THREE.Mesh(new THREE.RingGeometry(.54,.58,48),new THREE.MeshBasicMaterial({color:'#ffe786',side:THREE.DoubleSide}));targetRing.rotation.x=-Math.PI/2;targetRing.position.y=.13;enemyGroup.add(targetRing);targetRing.visible=false;
   const curieShot=new THREE.MeshBasicMaterial({color:'#8cff72'});
   const shotGeo=new THREE.SphereGeometry(.10,10,8),shotBlue=new THREE.MeshBasicMaterial({color:'#9bf7ff'}),shotRed=new THREE.MeshBasicMaterial({color:'#ff9680'});
+  const shotPool=[],beamPool=[];
   const shots=new THREE.Group();scene.add(shots);
   const zones=new THREE.Group();scene.add(zones);
   const directionLine=new THREE.Mesh(new THREE.ConeGeometry(.14,.48,3),new THREE.MeshBasicMaterial({color:'#bdffff'}));directionLine.rotation.x=Math.PI/2;directionLine.position.set(0,.14,.7);playerGroup.add(directionLine);
@@ -317,7 +318,10 @@ try {
         ra.mixer.update(dt);if(u.character==='turing'||extras.has(u.character))animateParts(ra.actor,u,elapsed);
       }
     }
-    for(const [id,ra] of remoteActors.entries())if(!activeIds.has(id))ra.group.visible=false;
+    for(const [id,ra] of remoteActors.entries())if(!activeIds.has(id)){
+      ra.group.visible=false;
+      if(!onlineMode||!units.some(u=>u.id===id)){remoteGroup.remove(ra.group);remoteActors.delete(id);}
+    }
     // A model's authored front faces +Z after Blender's glTF axis conversion.
     const angle=Math.atan2(punch?.dx??player.dx,punch?.dy??player.dy);directionLine.position.set(player.dx*.7,.14,player.dy*.7);directionLine.rotation.z=-Math.atan2(player.dx,player.dy);
     if(model){const delta=Math.atan2(Math.sin(angle-model.rotation.y),Math.cos(angle-model.rotation.y));model.rotation.y+=delta*(elapsed===previousElapsed?0:1-Math.exp(-18*Math.abs(elapsed-previousElapsed)));}
@@ -355,7 +359,15 @@ try {
         part.rotation.x=-recoil*.35;
       }
     }previousElapsed=elapsed;
-    clear(shots);for(const b of bullets){if(b.card||b.science)continue;const shot=new THREE.Mesh(shotGeo,b.hostile?shotRed:b.curie?curieShot:shotBlue);shot.position.set((b.x-480)*.02,.55,(b.y-300)*.02);shots.add(shot);}
+    let used=0;
+    for(const b of bullets){
+      if(b.card||b.science)continue;
+      if(!shotPool[used]){shotPool[used]=new THREE.Mesh(shotGeo,shotBlue);shots.add(shotPool[used]);}
+      const shot=shotPool[used++];shot.visible=true;
+      shot.material=b.hostile?shotRed:b.curie?curieShot:shotBlue;
+      shot.position.set((b.x-480)*.02,.55,(b.y-300)*.02);
+    }
+    for(let i=used;i<shotPool.length;i++)shotPool[i].visible=false;
     for(let i=0;i<gases.length;i++){
       let part=gasPool[i];if(!part){part=new THREE.Group();part.add(new THREE.Mesh(new THREE.BufferGeometry(),gasMat),new THREE.Mesh(new THREE.BufferGeometry(),gasEdgeMat));gasPool.push(part);gasGroup.add(part);}
       const g=gases[i];part.visible=true;
@@ -369,7 +381,7 @@ try {
       part.rotation.y=0;part.scale.setScalar(1);
     }
     for(let i=gases.length;i<gasPool.length;i++)gasPool[i].visible=false;
-    clear(zones);
+    for(const beam of beamPool)beam.visible=false;
     const field=fields[0];
     well.visible=!!field;
     if(field){
@@ -379,7 +391,7 @@ try {
       well.material.uniforms.remaining.value=field.life;
     }
     const allPunches=Array.isArray(punches)&&punches.length?punches:(punch?[punch]:[]);
-    for(const p of allPunches){const length=p.windup>0?13.6:13.6*Math.max(.001,Math.min(1,(.55-p.life)/.36));const beam=new THREE.Mesh(punchGeo,punchMaterial);beam.position.set((p.x-480)*.02+p.dx*length/2,.35,(p.y-300)*.02+p.dy*length/2);beam.scale.set(2.4/.65,1,length);beam.rotation.y=Math.atan2(p.dx,p.dy);punchMaterial.opacity=p.windup>0?.12:.3;zones.add(beam);}
+    for(const [i,p] of allPunches.entries()){const length=p.windup>0?13.6:13.6*Math.max(.001,Math.min(1,(.55-p.life)/.36));if(!beamPool[i]){beamPool[i]=new THREE.Mesh(punchGeo,punchMaterial.clone());zones.add(beamPool[i]);}const beam=beamPool[i];beam.visible=true;beam.position.set((p.x-480)*.02+p.dx*length/2,.35,(p.y-300)*.02+p.dy*length/2);beam.scale.set(2.4/.65,1,length);beam.rotation.y=Math.atan2(p.dx,p.dy);beam.material.opacity=p.windup>0?.12:.3;}
     const charge=punch&&state.motion?(state.intro?Math.min(1,(1.15-state.intro)*3):punch.windup>0?0:Math.pow(punch.life/.55,3)):0;
     const kick=state.motion&&!onlineMode?Math.sin(Math.PI*(state.flash||0)/.62)**2:0;
     const focus=playerGroup.position.clone().multiplyScalar(charge*.76+kick*.13);
@@ -387,6 +399,8 @@ try {
     camera.lookAt(focus.x,charge*.85,focus.z);
     camera.zoom=1+charge*.94+kick*.13;
     camera.updateProjectionMatrix();
+    renderer.shadowMap.autoUpdate=!onlineMode||units.length<=2;
+    if(!renderer.shadowMap.autoUpdate&&Math.floor(elapsed*20)!==Math.floor((elapsed-dt)*20))renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);
   }};
 } catch(error) {document.getElementById('model-status').textContent='WebGL 3D를 시작할 수 없어요. 브라우저 하드웨어 가속을 확인해 주세요.';console.warn('3D view unavailable; using 2D fallback.',error);}

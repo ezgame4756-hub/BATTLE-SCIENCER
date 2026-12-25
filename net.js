@@ -18,7 +18,7 @@
   let roomCode = '';
   let myId = '';
   let myProfile = { name: '아인슈타인', character: 'einstein', team: 0, ready: false };
-  let members = [];
+  let members = [], viewers = 0;
   let hostId = '';
   let lastMoveSentAt = 0;
   let lastMoveSig = '';
@@ -84,7 +84,7 @@
         const rooms = Object.values(feed.presenceState()).flat().filter(r =>
           typeof r.code === 'string' && r.code.length <= 8 && r.code &&
           typeof r.name === 'string' && ['1v1','3v3'].includes(r.mode) &&
-          Number.isInteger(r.count) && r.count > 0 && r.count < (r.mode === '3v3' ? 6 : 2));
+          Number.isInteger(r.count) && r.count > 0 && (r.playing || r.count < (r.mode === '3v3' ? 6 : 2)));
         emit('rooms', rooms);
       }).subscribe(status => {
         if (reader === sb && ['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)) emit('rooms', null);
@@ -98,7 +98,7 @@
   }
   function advertise(data) {
     if (!client || !myId || hostId !== myId || !myProfile.isPublic) return;
-    if (latest?.count === data.count) return;
+    if (latest?.count === data.count && !!latest.playing === !!data.playing && latest.nextTeam === data.nextTeam) return;
     latest = data;
     if (listing) {
       if (listing.state === 'joined') listing.track(data);
@@ -123,9 +123,36 @@
       if (latest) list.push({ id: key, ...latest });
     }
     list.sort((a, b) => Number(!!b.creator) - Number(!!a.creator) || (a.joinedAt || 0) - (b.joinedAt || 0) || a.id.localeCompare(b.id));
-    members = list;
+    viewers = list.filter(m => m.spectator).length;
+    const previous = new Map(members.map(m => [m.id,m]));
+    members = list.filter(m => !m.spectator).map(m => previous.get(m.id) || m);
     hostId = members[0]?.id || '';
-    emit('presence', { members, hostId, isHost: hostId === myId, myId });
+    notifyRoom();
+    if (hostId === myId) publishLobby();
+    else if (!myProfile.spectator && members[0]?.creator && members.some(m => m.id === myId)) sendEvent('seat',{sync:true});
+  }
+
+  // Presence identifies connections. Frequent lobby changes use host broadcasts.
+  function notifyRoom() {
+    emit('presence', { members, hostId, isHost: hostId === myId, myId, viewers });
+  }
+  function publishLobby() {
+    sendEvent('lobby', { seats:members.map(({id,team,ready,readyRevision,fillAI,revision,playing}) =>
+      ({id,team,ready,readyRevision,fillAI,revision,playing})) });
+  }
+  function changeSeat(id, patch) {
+    const seat = members.find(m => m.id === id);
+    if (!seat || hostId !== myId) return;
+    if (id === hostId) {
+      Object.assign(seat, patch);
+      if (patch.playing || patch.fillAI != null) for (const m of members) m.ready = false;
+    } else if (!members[0].playing) {
+      if (patch.team === 0 || patch.team === 1) seat.team = patch.team;
+      seat.ready = patch.ready === true && patch.readyRevision === members[0].revision;
+      seat.readyRevision = patch.readyRevision;
+    }
+    publishLobby();
+    notifyRoom();
   }
 
   async function joinRoom(code, profile) {
@@ -150,6 +177,27 @@
     const room = channel;
     const active = () => ticket === generation && room === channel;
     room.on('presence', { event: 'sync' }, () => { if (active()) syncPresence(); });
+    room.on('broadcast',{event:'seat'},({payload})=>{
+      if (!active() || hostId !== myId || payload.id === hostId) return;
+      if (payload.sync) publishLobby();
+      else if (payload.patch) changeSeat(payload.id, payload.patch);
+    });
+    room.on('broadcast',{event:'lobby'},({payload})=>{
+      if (!active() || payload.id !== hostId || !Array.isArray(payload.seats)) return;
+      for (const seat of payload.seats) {
+        const member = members.find(m => m.id === seat.id);
+        if (!member) continue;
+        member.team = seat.team === 1 ? 1 : 0;
+        member.ready = seat.ready === true;
+        member.readyRevision = seat.readyRevision;
+        if (member.id === hostId) {
+          member.revision = seat.revision;
+          member.playing = seat.playing === true;
+          member.fillAI = seat.fillAI === true;
+        }
+      }
+      notifyRoom();
+    });
     for (const [event, name] of Object.entries({m:'move', a:'action', h:'hit', g:'game'})) {
       room.on('broadcast', { event }, ({payload}) => { if (active()) emit(name, payload); });
     }
@@ -185,8 +233,9 @@
   }
 
   async function updateProfile(patch) {
-    myProfile = { ...myProfile, ...patch };
-    if (channel) await channel.track(myProfile);
+    if (!channel || myProfile.spectator) return;
+    if (myId === hostId) changeSeat(myId,patch);
+    else sendEvent('seat',{patch});
   }
 
   function leaveRoom() {
@@ -196,7 +245,7 @@
     cancelJoin = null;
     const room = channel, sb = client;
     channel = client = null;
-    members = [];
+    members = []; viewers = 0;
     hostId = roomCode = myId = lastMoveSig = '';
     lastMoveSentAt = 0;
     myProfile = { team: 0, ready: false };
@@ -230,7 +279,7 @@
 
   // 위치 전송 최적화: 15Hz 제한 + 변화 없을 시 스킵
   function sendMove(unit) {
-    if (!channel) return;
+    if (!channel || myProfile.spectator) return;
     const now = performance.now();
     if (now - lastMoveSentAt < MOVE_INTERVAL_MS) return;
 
@@ -253,7 +302,7 @@
   }
 
   function sendEvent(event, payload) {
-    if (!channel) return;
+    if (!channel || myProfile.spectator) return;
     channel.send({
       type: 'broadcast',
       event,
@@ -280,7 +329,7 @@
         myId,
         hostId,
         isHost: Boolean(myId && hostId === myId),
-        members
+        viewers, members
       };
     }
   };
