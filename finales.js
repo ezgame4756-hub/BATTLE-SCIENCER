@@ -4,15 +4,17 @@ window.createFinales=function(ctx){
   const palettes={
     einstein:['#b34cff','#ff9efa'],curie:['#9cff32','#f2ff99'],turing:['#ff309a','#ffcb67'],
     bohr:['#35dfff','#ffcc4b'],newton:['#ff721d','#ffe782'],darwin:['#96ff42','#ff9334'],
-    hawking:['#9b50ff','#ff993d'],tesla:['#16eaff','#b9fcff'],schrodinger:['#ff54cb','#7d58ff'],archimedes:[window.academy.archimedes[3],'#ffe2ae'],galileo:['#ffbf26','#fff1a6'],mendeleev:['#0fd68a','#e8eff5']
+    hawking:['#9b50ff','#ff993d'],tesla:['#16eaff','#b9fcff'],schrodinger:['#ff54cb','#7d58ff'],archimedes:[window.academy.archimedes[3],'#ffe2ae'],galileo:['#ffbf26','#fff1a6'],mendeleev:['#0fd68a','#e8eff5'],
+    heisenberg:['#b84dff','#f2f2ff'],pasteur:['#34f5c5','#f0fffb'],oppenheimer:['#ff6a1a','#fff7eb']
   };
   const durations={einstein:.82,curie:1.95,turing:6.55,bohr:3.4,newton:1.52,darwin:6,
-    hawking:3.7,tesla:3.35,schrodinger:5,archimedes:1.45,galileo:2.46,mendeleev:2.6};
+    hawking:3.7,tesla:3.35,schrodinger:5,archimedes:1.45,galileo:2.46,mendeleev:2.6,
+    heisenberg:1.2,pasteur:2.2,oppenheimer:2.5};
   const sat=x=>Math.max(0,Math.min(1,x));
   function begin(u,fields){
     const id=u.character;
     const target=fields.find(f=>f.u===u&&f.life===f.duration&&
-      (f.kind==='periodic'||f.kind==='lever'||f.kind==='hole'||f.kind==='apple'||f.kind==='meteor'||(f.kind==='orbit'&&!f.follow)));
+      (f.kind==='trinity'||f.kind==='periodic'||f.kind==='lever'||f.kind==='hole'||f.kind==='apple'||f.kind==='meteor'||(f.kind==='orbit'&&!f.follow)));
     const point=id==='turing'?u.golem:target||(['darwin','tesla','schrodinger'].includes(id)?u:{x:u.x,y:u.y});
     live.push({id,u,point,t:0,end:durations[id],dir:u.punch&&{dx:u.punch.dx,dy:u.punch.dy}});
   }
@@ -266,6 +268,39 @@ window.createFinales=function(ctx){
           }
         }else{
           impact(t-2,c,205);impact(t-2.08,'#ff6a2b',155);impact(t-2.16,'#4de6ff',125);impact(t-2.24,'#ffe24d',95);
+        }
+      }else if(id==='heisenberg'){
+        for(let j=0;j<3;j++){
+          const a=j*tau/3+t*6,x=Math.cos(a)*88*(1-t*.5),y=Math.sin(a)*58*(1-t*.5);
+          stroke([[x-36,y-18],[x,y],[x+36,y+18]],j%2?h:c,4*(1-t*.4));
+          ellipse(x,y,18,18,c,2);
+        }
+        impact(t-.35,c,140);
+      }else if(id==='pasteur'){
+        const k=1-(1-sat(t/1.8))**3;
+        ellipse(0,0,280*k,200*k,c,4);
+        ellipse(0,0,240*k,170*k,h,2.2);
+        for(let j=0;j<10;j++){
+          const a=j*tau/10+t*1.2,l=120+40*Math.sin(t*3+j);
+          star(Math.cos(a)*l,Math.sin(a)*l*.72-t*24,9,j%2?h:c);
+        }
+        flare(0,-20,90*(1-sat(t/1.4)),c);
+      }else if(id==='oppenheimer'){
+        if(t<1.2){
+          const p=t/1.2;
+          ctx.save();ctx.setTransform(1,0,0,1,0,0);
+          ctx.fillStyle=`rgba(10,10,14,${0.55*p})`;ctx.fillRect(0,0,960,600);
+          ctx.restore();
+          ellipse(0,0,240*(1-p)+20,175*(1-p)+14,h,2.5);
+          flare(0,0,20+80*p,p>.75?h:c);
+        }else{
+          const ft=t-1.2;
+          if(ft<.26){
+            ctx.save();ctx.setTransform(1,0,0,1,0,0);
+            ctx.fillStyle=`rgba(255,250,240,${1-ft/.26})`;ctx.fillRect(0,0,960,600);
+            ctx.restore();
+          }
+          impact(ft,h,265);impact(ft-.08,c,215);impact(ft-.16,'#181214',145);
         }
       }
       ctx.restore();

@@ -12,7 +12,10 @@ window.createBattleAudio=function(){
     schrodinger:['card:1.5 spray:1.42','phase:1.53','phase:1.27 spark:1.4','phase'],
     archimedes:['crush:1.45 slash:.85','phase:1.14 cloud:1.45','void:1.24 storm:.8','meteor:.7'],
     galileo:['spark:1.32 slash:.97','card:.95 rise:1.72','meteor:1.53','meteor'],
-    mendeleev:['card:1.38 spark:1.15','phase:1.45 rise:1.25','crush:1.22 spark:1.55','meteor:1.18 storm:1.1']
+    mendeleev:['card:1.38 spark:1.15','phase:1.45 rise:1.25','crush:1.22 spark:1.55','meteor:1.18 storm:1.1'],
+    heisenberg:['slash:1.52','phase:1.68','phase:1.12 rise:1.5','slash:1.6 phase:1.4'],
+    pasteur:['spark:1.48 spray:.9','rise:1.35 card:1.1','cloud:1.25 rise:1.1','rise:1.05 atom:1.2'],
+    oppenheimer:['hit:1.18 spark:.9','card:1.22 crush:1.4','void:1.1 crush:1.2','crush:.62']
   };
   const samples=new Map(),last=new Map(),pool=[];
   let muted=false,priorityUntil=0;

@@ -74,6 +74,12 @@ window.createSkillEffects = function(ctx) {
           case 'galileo':star(0,0,19,'#ffffdf');path([[-8,0],[48,0]],color,2);break;
           case 'mendeleev':
             poly(0,0,13,4,.785,'#e8eff5',2);poly(0,0,8,4,.785,color,2);star(0,0,9,'#fff');break;
+          case 'heisenberg':
+            path([[0,-16],[34,0],[0,16]],'#fff',2.5);path([[4,-12],[26,0],[4,12]],color,3);break;
+          case 'pasteur':
+            ring(0,0,10,10,color,2.5);star(0,0,10,'#fff');break;
+          case 'oppenheimer':
+            ring(0,0,8,8,'#fff',2.5);ring(0,0,14,14,color,2);break;
         }
         ctx.restore();continue;
       }
@@ -229,6 +235,17 @@ window.createSkillEffects = function(ctx) {
               poly(i*20,j*16-14,8,4,.785,(i+j)%2?color:'#e8eff5',1.6);
             if(ult)ring(0,-14,r,r*.55,'#e8eff5',3);
           }
+          break;
+        case 'heisenberg':
+          for(let j=0;j<3;j++)poly((j-1)*24*s,-14,14,4,.785+t*3,j===1?'#fff':color,2.4);
+          if(k===1)path([[-dx,-dy],[0,0]],color,3);
+          break;
+        case 'pasteur':
+          for(let j=0;j<3;j++)ring(0,-14,r*(.45+j*.25),r*(.28+j*.16),j%2?'#fff':color,2.2);
+          path([[0,-26],[0,-2]],'#fff',3);path([[-12,-14],[12,-14]],'#fff',3);
+          break;
+        case 'oppenheimer':
+          for(let j=0;j<4;j++)ring(0,-10,r*(.35+j*.2),r*(.25+j*.15),j%2?'#fff':color,2.5);
           break;
       }
       ctx.restore();

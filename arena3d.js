@@ -47,7 +47,7 @@ try {
   const failed=new Set();
   const loader=new GLTFLoader();
   function loadModel(id){
-    if(typeof OFFLINE_GLBS==='undefined')return loader.loadAsync('./assets/models/'+id+'.glb'+(id==='archimedes'||id==='mendeleev'?'?v=22':''));
+    if(typeof OFFLINE_GLBS==='undefined')return loader.loadAsync('./assets/models/'+id+'.glb'+(id==='archimedes'||id==='mendeleev'||id==='heisenberg'||id==='pasteur'||id==='oppenheimer'?'?v=24':''));
     const buffer=Uint8Array.from(atob(OFFLINE_GLBS[id]),c=>c.charCodeAt(0)).buffer;
     return loader.parseAsync(buffer,'');
   }
@@ -221,6 +221,20 @@ try {
         if(parts.Shoulder1)parts.Shoulder1.rotation.x=-walking*.25-cast*(u.skill===3?2.0:1.45);
         if(parts.Elbow1)parts.Elbow1.rotation.z=-cast*.35;
         if(parts.Jacket)parts.Jacket.rotation.y=cast*(u.skill===3?.8:.4);
+      }
+      if(u.character==='heisenberg'){
+        if(parts.GhostRings)parts.GhostRings.rotation.y=t*(u.phase?5:2.2);
+        if(parts.Shoulder1)parts.Shoulder1.rotation.x=-walking*.4-cast*1.8;
+        if(parts['Shoulder-1'])parts['Shoulder-1'].rotation.x=walking*.4-cast*1.3;
+        if(parts.Jacket)parts.Jacket.rotation.y=cast*(u.skill===3?2.2:.9);
+      }
+      if(u.character==='pasteur'){
+        if(parts.Shoulder1)parts.Shoulder1.rotation.x=-walking*.2-cast*1.2;
+        if(parts.Elbow1)parts.Elbow1.rotation.z=-cast*.3;
+      }
+      if(u.character==='oppenheimer'){
+        if(parts.Neutrons)parts.Neutrons.rotation.y=t*(u.fission?4.5:1.6);
+        if(parts.Shoulder1)parts.Shoulder1.rotation.x=-walking*.2-cast*(u.skill===3?2.1:1.3);
       }
       if(u.character==='galileo')parts['Shoulder-1'].rotation.x=-.14-Math.min(.65,cast);
     }

@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 
 // File URLs cannot fetch ES modules or GLBs in Chrome. The web build stays modular.
 const models={};
-for(const id of ['einstein-slim','marie-curie-prototype','alan-turing','turing-golem','bohr','newton','darwin','hawking','tesla','schrodinger','galileo','archimedes','mendeleev']){
+for(const id of ['einstein-slim','marie-curie-prototype','alan-turing','turing-golem','bohr','newton','darwin','hawking','tesla','schrodinger','galileo','archimedes','mendeleev','heisenberg','pasteur','oppenheimer']){
   models[id]=(await readFile('assets/models/'+id+'.glb')).toString('base64');
 }
 await build({
