@@ -72,6 +72,8 @@ window.createSkillEffects = function(ctx) {
           case 'archimedes':
             path([[0,0],[46,-18],[63,-16]],color,7);star(52,-17,18,'white');break;
           case 'galileo':star(0,0,19,'#ffffdf');path([[-8,0],[48,0]],color,2);break;
+          case 'mendeleev':
+            poly(0,0,13,4,.785,'#e8eff5',2);poly(0,0,8,4,.785,color,2);star(0,0,9,'#fff');break;
         }
         ctx.restore();continue;
       }
@@ -214,6 +216,19 @@ window.createSkillEffects = function(ctx) {
           for(let j=0;j<4;j++){ctx.rotate(tau/4);path([[r*.4,0],[r,0]],color,2);}
           ring(0,0,r*.73,r*.73,color,2);
           for(let i=0;i<6;i++)star(r*Math.cos(i*tau/6+t),r*Math.sin(i*tau/6+t),i%2?5:10,'#fff6a9');
+          break;
+        case 'mendeleev':
+          if(k===1){
+            for(let j=0;j<3;j++){
+              const a=j*tau/3+t*4;
+              poly(38*Math.cos(a),24*Math.sin(a)-14,11,4,.785,['#ff6a2b','#4de6ff','#ffe24d'][j],2.5);
+            }
+            ring(0,-14,r*.7,r*.28,'#e8eff5',2);
+          }else{
+            for(let i=-2;i<=2;i++)for(let j=-1;j<=1;j++)
+              poly(i*20,j*16-14,8,4,.785,(i+j)%2?color:'#e8eff5',1.6);
+            if(ult)ring(0,-14,r,r*.55,'#e8eff5',3);
+          }
           break;
       }
       ctx.restore();

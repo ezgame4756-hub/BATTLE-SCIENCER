@@ -47,7 +47,7 @@ try {
   const failed=new Set();
   const loader=new GLTFLoader();
   function loadModel(id){
-    if(typeof OFFLINE_GLBS==='undefined')return loader.loadAsync('./assets/models/'+id+'.glb'+(id==='archimedes'?'?v=22':''));
+    if(typeof OFFLINE_GLBS==='undefined')return loader.loadAsync('./assets/models/'+id+'.glb'+(id==='archimedes'||id==='mendeleev'?'?v=22':''));
     const buffer=Uint8Array.from(atob(OFFLINE_GLBS[id]),c=>c.charCodeAt(0)).buffer;
     return loader.parseAsync(buffer,'');
   }
@@ -215,6 +215,12 @@ try {
         parts.Shoulder1.rotation.x=-walking*.35-cast*(u.skill===3?2.1:1.25);
         parts.Jacket.rotation.y=cast*(u.skill===2?1.1:.56);
         parts.Elbow1.rotation.z=-cast*.53;
+      }
+      if(u.character==='mendeleev'){
+        if(parts.Cards)parts.Cards.rotation.y=t*(cast?3.6:1.35);
+        if(parts.Shoulder1)parts.Shoulder1.rotation.x=-walking*.25-cast*(u.skill===3?2.0:1.45);
+        if(parts.Elbow1)parts.Elbow1.rotation.z=-cast*.35;
+        if(parts.Jacket)parts.Jacket.rotation.y=cast*(u.skill===3?.8:.4);
       }
       if(u.character==='galileo')parts['Shoulder-1'].rotation.x=-.14-Math.min(.65,cast);
     }
