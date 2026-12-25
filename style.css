@@ -328,6 +328,30 @@ body.mobile-mode #hud{display:none}
   .title-copy small{font-size:9px;margin-top:8px}
   .title-number{right:14px;bottom:10px;font-size:16px}
 }
+/* Compact mobile online lobby without scrolling */
+@media(max-width:900px),(max-height:560px){
+  #book:has(#lobby:not([hidden])){width:min(96vw,780px);max-height:94dvh;padding:10px 14px;overflow:hidden}
+  #book:has(#lobby:not([hidden])) form button{padding:5px 10px;font-size:12px}
+  #lobby h2{font-size:18px;margin:0}
+  #lobby h2 small{font-size:11px}
+  #lobby-connect{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:8px;align-items:start}
+  .lobby-modes,.lobby-join,.room-actions{margin-top:0;gap:6px}
+  .lobby-modes .mode-btn,.lobby-join button{padding:7px 8px;font-size:12px}
+  .lobby-join input{height:34px;font-size:12px;padding:4px 8px}
+  .visibility{margin:0;padding:4px 8px 6px;gap:8px;font-size:11px}
+  .visibility label{font-size:11px}
+  #sb-details{margin-top:0;padding:5px 8px}
+  #sb-details summary{font-size:11px}
+  #public-directory{grid-column:1/-1;margin-top:4px;max-height:30dvh;overflow-y:auto}
+  .room-head{margin-top:6px;padding:6px 10px;font-size:12px}
+  .team-grid{margin-top:6px;gap:6px}
+  #lobby-room .team-box{padding:6px}
+  #lobby-room h3{font-size:12px;margin:0 0 4px}
+  #lobby-room li{padding:4px 6px;font-size:11px;gap:5px}
+  .room-actions{margin-top:6px}
+  .room-actions button{padding:7px 6px;font-size:12px;min-width:0}
+  #lobbyNotice{margin-top:4px;font-size:11px}
+}
 @media(max-aspect-ratio:1/1){
   .title-copy{max-width:none;justify-content:flex-end;padding-bottom:max(24px,env(safe-area-inset-bottom))}
   .title-art{background-position:72% 14%}
