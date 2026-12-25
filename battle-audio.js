@@ -28,25 +28,6 @@ window.createBattleAudio=function(){
   function stop(){
     for(const a of pool)a.pause();
     last.clear();priorityUntil=0;
-    try{window.speechSynthesis?.cancel();}catch{}
-  }
-  function speak(text,female=false){
-    if(muted||!text||typeof window.speechSynthesis==='undefined')return;
-    try{
-      const synth=window.speechSynthesis;
-      synth.cancel();
-      const utter=new SpeechSynthesisUtterance(text);
-      utter.lang='ko-KR';
-      utter.rate=1.02;
-      utter.volume=.92;
-      const voices=synth.getVoices().filter(v=>/^ko/i.test(v.lang));
-      const pick=female
-        ?voices.find(v=>/sunhi|yuna|heami|sora|jiyoung|female|woman|여성/i.test(v.name))||voices[0]
-        :voices.find(v=>/injoon|hyunsu|minsu|bongjin|male|man|남성/i.test(v.name))||voices[0];
-      if(pick)utter.voice=pick;
-      utter.pitch=female?1.2:.84;
-      synth.speak(utter);
-    }catch{}
   }
   function play(sequence,volume,priority=false){
     if(muted||!sequence)return;
@@ -79,5 +60,5 @@ window.createBattleAudio=function(){
     const base=u.isPlayer?1:.45;
     play(kit[k],base*[.32,.45,.48,.84][k],k===3&&u.isPlayer);
   }
-  return {play,skill,speak,stop,setMuted(v){muted=v;if(v)stop();}};
+  return {play,skill,stop,setMuted(v){muted=v;if(v)stop();}};
 };

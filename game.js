@@ -1525,7 +1525,6 @@
   const cutins={};
   const quotes={einstein:'질량을 에너지로 전환한다.',curie:'보이지 않는 빛이 모든 것을 깨뜨린다.',turing:'기계는 생각할 수 있는가? 답은 지금 증명된다.'};
   const heroQuote=id=>academy[id]?academy[id][4]:(quotes[id]||quotes.einstein);
-  let spokenCutin=false;
   for(const [id,def] of Object.entries(academy)){
     heroNames[id]=def[0];skillNames[id]=def[5];
   }
@@ -1993,10 +1992,6 @@
       for(const h of hits)h.t+=dt;for(const e of explosions)e.t+=dt;explosions=explosions.filter(e=>e.t<(e.ultimate?1.8:.75));
       hits=hits.filter(h=>h.t<.52);
     }
-    if(!ended&&title.classList.contains('closed')){
-      draw();feedback();
-      if(intro){if(!spokenCutin){spokenCutin=true;sfx.speak(heroQuote(selectedCharacter),selectedCharacter==='curie');}cutIn();}
-      else spokenCutin=false;
-    }requestAnimationFrame(loop);}reset();requestAnimationFrame(loop);
+    if(!ended&&title.classList.contains('closed')){draw();feedback();if(intro)cutIn();}requestAnimationFrame(loop);}reset();requestAnimationFrame(loop);
 })();
 
