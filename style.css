@@ -134,3 +134,11 @@ dialog button:disabled{opacity:.4;cursor:default}
 
 #watchExit{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:2;background:#072834;color:#86fff1;border:1px solid #86fff1;border-radius:8px;padding:8px 12px}
 .public-row button.watch{background:#83fff1;border-color:#83fff1}
+
+#aiCounts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+#aiCounts label{margin:0;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#061526;border-radius:6px;font-size:13px}
+#aiCounts label:first-child{color:#7df5ff}
+#aiCounts label:last-child{color:#ff9a93}
+#lobby select{background:#10384f;color:#fff;border:1px solid #4ca7b4;border-radius:6px;font:inherit;padding:7px}
+#lobby select:disabled{opacity:.8}
+@media(max-width:460px){#aiCounts label{flex-direction:column;gap:4px}.room-options{flex-wrap:wrap}}

@@ -68,11 +68,11 @@
   function circleRect(x,y,r,rect){const nx=clamp(x,rect.x,rect.x+rect.w),ny=clamp(y,rect.y,rect.y+rect.h);return (x-nx)**2+(y-ny)**2<r*r;}
   function move(unit,dx,dy){let x=clamp(unit.x+dx,unit.r,W-unit.r), y=clamp(unit.y+dy,unit.r,H-unit.r);if(!walls.some(w=>circleRect(x,unit.y,unit.r,w)))unit.x=x;if(!walls.some(w=>circleRect(unit.x,y,unit.r,w)))unit.y=y;}
   // Distance from an origin to the first wall on a ray, in game coordinates.
-  function wallDistance(x,y,dx,dy,maxDistance){
+  function wallDistance(x,y,dx,dy,maxDistance,pad=0){
     let closest=maxDistance;
     for(const wall of walls){
       let near=0,far=closest;
-      for(const [origin,direction,min,max] of [[x,dx,wall.x,wall.x+wall.w],[y,dy,wall.y,wall.y+wall.h]]){
+      for(const [origin,direction,min,max] of [[x,dx,wall.x-pad,wall.x+wall.w+pad],[y,dy,wall.y-pad,wall.y+wall.h+pad]]){
         if(Math.abs(direction)<1e-9){if(origin<min||origin>max){near=Infinity;break;}continue;}
         let a=(min-origin)/direction,b=(max-origin)/direction;if(a>b)[a,b]=[b,a];
         near=Math.max(near,a);far=Math.min(far,b);if(near>far)break;
@@ -120,7 +120,10 @@
       return {id:u.id,energy:u.energy,cd:u.buffCd,bot:g?.hp>0?
         [Math.round(g.x),Math.round(g.y),g.hp,g.awake,g.dx,g.dy]:null};
     });
-    const bots=units.filter(u=>u.isBot&&u.hp>0).map(u=>[u.id,Math.round(u.x),Math.round(u.y),u.dx,u.dy,u.shots||0]);
+    const bots=units.filter(u=>u.isBot&&u.hp>0).map(u=>{
+      const cast=u.botCast;u.botCast=null;
+      return [u.id,Math.round(u.x),Math.round(u.y),u.dx,u.dy,u.shots||0,cast];
+    });
     let view;
     if(net.state.viewers&&net.state.members[0]?.isPublic&&elapsed>=nextView){
       nextView=elapsed+.65;
@@ -472,6 +475,7 @@
       else if(char==='einstein')sfx.play('rise',unit.isPlayer?.6:.32);
       else prepareFinale(unit);
     }
+    if(triggered&&unit.isBot&&!remote)unit.botCast={code,...origin};
     if(triggered&&!remote&&unit===player&&onlineMode&&window.battleNet){
       if(academy[char])return window.battleNet.sendAction(code,origin);
       if(char==='turing'&&code==='Numpad9'){
@@ -479,6 +483,7 @@
       }
       window.battleNet.sendAction(code,{x:Math.round(unit.x),y:Math.round(unit.y),dx:unit.dx,dy:unit.dy});
     }
+    return triggered;
   }
   function action(code){if(spectating||ended||paused||intro||!title.classList.contains("closed"))return;performAction(player,code,false);}
   window.addEventListener('keydown',e=>{
@@ -520,20 +525,96 @@
       return;
     }
     ended=true;keys.clear();ui.result.textContent=win?'실험 성공!':'다시 도전!';ui['result-detail'].textContent=win?'훈련 상대를 쓰러뜨렸어요.':'훈련 상대에게 쓰러졌어요.';ui.overlay.classList.remove('hidden');}
+  // Route around corners with clearance for the character's collision circle.
+  const corners=walls.flatMap(w=>[w.x-23,w.x+w.w+23].flatMap(x=>
+    [w.y-23,w.y+w.h+23].map(y=>({x,y}))));
+  function walkable(a,b){
+    const d=dist(a,b);
+    if(d<1)return true;
+    return wallDistance(a.x,a.y,(b.x-a.x)/d,(b.y-a.y)/d,d,16)>=d-.01;
+  }
+  const lanes=corners.map(a=>corners.map(b=>walkable(a,b)?dist(a,b):Infinity));
+  for(let k=0;k<corners.length;k++)for(const row of lanes)for(let j=0;j<row.length;j++)
+    row[j]=Math.min(row[j],row[k]+lanes[k][j]);
+  function waypoint(u,t){
+    if(walkable(u,t))return t;
+    const ends=corners.map(b=>walkable(b,t)?dist(b,t):Infinity);
+    let best=Infinity,point=t;
+    corners.forEach((a,i)=>{
+      if(!walkable(u,a)||dist(u,a)<5)return;
+      const cost=dist(u,a)+Math.min(...lanes[i].map((n,j)=>n+ends[j]));
+      if(cost<best){point=a;best=cost;}
+    });
+    return point;
+  }
+  // Return skill keys in tactical priority order. Cooldowns and resource costs
+  // are still enforced by the same action functions used by players.
+  function botSkills(u,t,d,clear){
+    const close=d<140;
+    switch(u.character){
+      case 'einstein':return [close&&9,clear&&d<530&&8,d<645&&(!clear||d<410||t.slow)&&6];
+      case 'curie':return [clear&&d<280&&8,d<305&&(t.marks>=3||d<145||t.hp<115)&&6,
+        clear&&d<490&&t.marks>=2&&!u.pendingCurie&&9];
+      case 'turing':return [!u.golem&&8,d<440&&6,close&&u.golem&&9,u.golem&&dist(u.golem,t)>95&&d<470&&8];
+      case 'bohr':return [d<590&&6,clear&&d>150&&d<360&&8,d<185&&9];
+      case 'newton':return [d<435&&8,d<640&&6,close&&9];
+      case 'darwin':return [d<325&&6,d<235&&9,clear&&d>112&&d<282&&8];
+      case 'hawking':return [d<610&&6,d<425&&8,d<105&&9];
+      case 'tesla':return [d<335&&6,d<260&&8,(d<155||u.coil&&dist(u.coil,t)<155)&&9];
+      case 'schrodinger':return [clear&&d<470&&6,clear&&!u.cat&&d<440&&8,u.cat&&(dist(u.cat,t)<90||d<90)&&9];
+      case 'galileo':return [clear&&d<850&&8,d<860&&6,d<840&&9];
+      default:return [];
+    }
+  }
   function updateTeammate(u,dt){
-    const targets=enemiesOf(u).sort((a,b)=>dist(u,a)-dist(u,b));
-    const visible=targets.find(t=>visibleFrom(u.x,u.y,t)),target=visible||targets[0];
-    if(!target)return;
-    const d=Math.max(1,dist(u,target));
+    if(u.punch||u.pendingCurie){u.vx=u.vy=0;return;}
+    if(!u.goal?.hp||elapsed>=u.thinkAt){
+      const score=t=>dist(u,t)+(visibleFrom(u.x,u.y,t)?0:155)+t.hp*.12+(t===u.goal?-50:0);
+      u.goal=enemiesOf(u).sort((a,b)=>score(a)-score(b))[0];
+      if(!u.goal)return;
+      u.path=waypoint(u,u.goal);
+      u.thinkAt=elapsed+.16;
+    }
+    const target=u.goal,d=Math.max(1,dist(u,target)),clear=visibleFrom(u.x,u.y,target);
     u.dx=(target.x-u.x)/d;u.dy=(target.y-u.y)/d;
-    const side=u.y<300?-1:1;
-    const radial=d>360?1:d<165?-.6:0;
-    const strafe=.45*Math.sin(elapsed*2+u.team);
-    const speed=135*(u.slow?.48:1)*(fields.some(f=>f.team!==u.team&&dist(u,f)<f.r)?.75:1);
-    u.vx=speed*(visible?radial*u.dx-strafe*u.dy:u.dx*.6);
-    u.vy=speed*(visible?radial*u.dy+strafe*u.dx:side);
+    if(elapsed>=(u.nextCast??.55)){
+      u.nextCast=elapsed+.16;
+      for(const key of botSkills(u,target,d,clear)){
+        if(!key||(key===6&&u.energy<100)||(key===8&&u.buffCd)||(key===9&&u.fieldCd))continue;
+        if(performAction(u,'Numpad'+key)){
+          u.nextCast=elapsed+.55+Math.random()*.28;
+          u.shot=Math.max(u.shot,.22);u.thinkAt=0;return;
+        }
+      }
+    }
+    const range=({darwin:100,curie:225,tesla:330,galileo:820})[u.character]||630;
+    const wanted=Math.min(u.character==='galileo'?465:315,range*.72);
+    const radial=d>wanted+14?1:d<wanted*.63?-.82:0;
+    const strafe=(u.character==='darwin'?.18:.55)*Math.sin(elapsed*2.8+u.team+u.name.length);
+    let mx=radial*u.dx-strafe*u.dy,my=radial*u.dy+strafe*u.dx;
+    if(!clear||d>wanted+14&&u.path!==target){
+      const len=Math.max(1,dist(u,u.path));
+      mx=(u.path.x-u.x)/len;my=(u.path.y-u.y)/len;
+      if(len<6)u.thinkAt=0;
+    }else{
+      for(const b of bullets){
+        if(b.team===u.team)continue;
+        const x=u.x-b.x,y=u.y-b.y,along=x*b.dx+y*b.dy,offset=y*b.dx-x*b.dy;
+        if(along<35||along>135||Math.abs(offset)>29)continue;
+        const side=offset>=0?1:-1;
+        mx-=b.dy*side;my+=b.dx*side;break;
+      }
+      for(const v of units)if(v!==u&&v.hp>0&&dist(u,v)<54){
+        mx+=(u.x-v.x)/28;my+=(u.y-v.y)/28;
+      }
+    }
+    const speed=158*(u.frenzy?1.35:1)*(u.slow?.48:1)*(fields.some(f=>f.team!==u.team&&dist(u,f)<f.r)?.75:1);
+    const k=speed/Math.max(1,Math.hypot(mx,my));
+    u.vx=k*mx;u.vy=k*my;
     move(u,u.vx*dt,u.vy*dt);u.walk+=Math.hypot(u.vx,u.vy)*dt*.065;
-    if(visible&&d<630&&u.shot<=0){fire(u);u.shot=.8;u.shots=(u.shots||0)+1;}
+    if(clear&&d<range&&u.shot<=0){
+      fire(u);u.shot+=.08+Math.random()*.09;u.shots=(u.shots||0)+1;
+    }
   }
   function update(dt){
     if(ended||!title.classList.contains('closed'))return;elapsed+=dt;
@@ -1330,12 +1411,20 @@
   };
   by('leaveRoom').onclick=()=>clearRoom();
   const prepared=(m,host)=>m.ready===true&&m.readyRevision===host.revision&&!m.playing;
+  function teamSlots(members,team){
+    const host=members[0],limit=host.mode==='3v3'?3:1;
+    const humans=members.filter(m=>m.team===team).length;
+    const free=Math.max(0,limit-humans);
+    const requested=host.aiCounts?.[team];
+    const bots=!host.fillAI?0:Number.isInteger(requested)?clamp(requested,0,free):free;
+    return {humans,free,bots,limit};
+  }
   function canStart({members,isHost}){
-    const host=members[0],size=host?.mode==='3v3'?3:1;
+    const host=members[0];
     if(!isHost||!host?.creator||!members.every(m=>prepared(m,host)))return false;
     return [0,1].every(team=>{
-      const n=members.filter(m=>m.team===team).length;
-      return n<=size&&(n>0||host.fillAI);
+      const {humans,bots,limit}=teamSlots(members,team);
+      return humans<=limit&&humans+bots>0;
     });
   }
   by('readyMatch').onclick=()=>{
@@ -1343,11 +1432,30 @@
     if(!me||onlineMode||missingTimer)return;
     net.updateProfile({ready:!prepared(me,members[0]),readyRevision:members[0].revision});
   };
-  by('fillAI').onchange=()=>{
+  const aiSelectors=[by('blueAI'),by('redAI')];
+  function changeAI(){
     const {members,isHost}=net.state;
-    if(!isHost||onlineMode)return;
-    net.updateProfile({fillAI:by('fillAI').checked,ready:false,revision:members[0].revision+1});
-  };
+    if(!isHost||onlineMode||missingTimer)return;
+    const mode=by('fillAI').value;
+    const aiCounts=mode==='custom'?aiSelectors.map(el=>Number(el.value)):null;
+    net.updateProfile({fillAI:mode!=='off',aiCounts,ready:false,revision:members[0].revision+1});
+  }
+  by('fillAI').onchange=changeAI;
+  for(const el of aiSelectors)el.onchange=changeAI;
+  function makeRoster(members){
+    const fighters=members.map(m=>({id:m.id,name:m.name,character:m.character,team:m.team??0}));
+    // Draw once on the host, without replacement among bots, on every round.
+    const pool=[...roster];
+    let number=0;
+    for(const team of [0,1]){
+      const {bots}=teamSlots(members,team);
+      for(let i=0;i<bots;i++){
+        const [character]=pool.splice(Math.floor(Math.random()*pool.length),1);
+        fighters.push({id:'ai-'+team+'-'+i,name:'AI '+(++number)+' · '+heroNames[character],team,character,isBot:true});
+      }
+    }
+    return fighters;
+  }
   by('switchTeam').onclick=async()=>{
     if(!net||!net.state.connected)return;
     const me=net.state.members.find(m=>m.id===net.state.myId);
@@ -1356,14 +1464,7 @@
   };
   by('startMatch').onclick=()=>{
     if(onlineMode||missingTimer||!canStart(net.state))return;
-    const roster=net.state.members.map(m=>({id:m.id,name:m.name,character:m.character,team:m.team??0}));
-    if(net.state.members[0].fillAI){
-      for(const team of [0,1]){
-        const size=matchMode==='3v3'?3:1;
-        for(let i=roster.filter(m=>m.team===team).length;i<size;i++)
-          roster.push({id:'ai-'+team+'-'+i,name:'AI '+(team*size+i+1),team,character:'einstein',isBot:true});
-      }
-    }
+    const roster=makeRoster(net.state.members);
     const host=net.state.members[0];
     if(host.isPublic)net.advertise({code:net.state.roomCode,host:host.id,name:host.name,mode:matchMode,count:net.state.members.length,playing:true});
     nextView=0;
@@ -1371,7 +1472,11 @@
     book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(roster);
     net.updateProfile({playing:true,ready:false,revision:host.revision+1});
   };
-  function renderRoom({members,hostId,isHost,myId}){
+  function renderRoom({members,hostId,isHost,myId,previousHost}){
+      if(previousHost&&previousHost===expectedHost){
+        expectedHost=hostId;
+        if(onlineMode&&!ended){finish(null);return;}
+      }
       const missing=!members[0]?.creator||(expectedHost&&hostId!==expectedHost)||
         (onlineMode&&!ended&&units.some(u=>!u.isBot&&!members.some(m=>m.id===u.id)));
       if(missing){
@@ -1412,12 +1517,22 @@
         li.append(memberName,heroLabel);
         (m.team===1?t1:t0).append(li);
       }
-      by('fillAI').checked=!!host.fillAI;by('fillAI').disabled=!isHost;
-      if(host.fillAI)for(const team of [t0,t1]){
-        while(team.children.length<limit/2){
-          const li=document.createElement('li');li.className='ai-slot';li.textContent='AI · 아인슈타인';team.append(li);
+      const custom=host.fillAI&&Array.isArray(host.aiCounts);
+      by('fillAI').value=!host.fillAI?'off':custom?'custom':'all';
+      by('fillAI').disabled=!isHost;
+      by('aiCounts').hidden=!custom;
+      const slots=[0,1].map(team=>teamSlots(members,team));
+      aiSelectors.forEach((el,team)=>{
+        const {free,bots}=slots[team];
+        if(el.options.length!==free+1){
+          el.replaceChildren(...Array.from({length:free+1},(_,n)=>new Option(n+'명',String(n))));
         }
-      }
+        el.value=String(bots);el.disabled=!isHost||!free;
+        for(let i=0;i<bots;i++){
+          const li=document.createElement('li');li.className='ai-slot';li.textContent='AI · 무작위 캐릭터';
+          (team?t1:t0).append(li);
+        }
+      });
       const ready=prepared(members.find(m=>m.id===myId),host);
       by('readyMatch').textContent=ready?'레디 취소':'레디';
       by('readyMatch').setAttribute('aria-pressed',String(ready));
@@ -1425,7 +1540,9 @@
       by('startMatch').disabled=!canStart(net.state);
       by('startMatch').textContent=isHost?'대전 시작':'방장만 시작 가능';
       if(Math.max(blue,members.length-blue)>limit/2)by('lobbyNotice').textContent='한 팀의 인원이 너무 많아요. 팀을 변경해 주세요.';
-      else if(!host.fillAI&&(!blue||blue===members.length))by('lobbyNotice').textContent+=' · 양 팀에 한 명 이상 필요해요.';
+      else if(slots.some(s=>!s.humans&&!s.bots))by('lobbyNotice').textContent+=' · 양 팀에 한 명 이상 필요해요.';
+      else if(host.fillAI)by('lobbyNotice').textContent+=' · AI 포함 '+slots.map(s=>s.humans+s.bots).join(' 대 ');
+      if(previousHost)by('lobbyNotice').textContent+=isHost?' · 방장을 이어받았어요.':' · 방장이 변경됐어요.';
   }
   if(net){
     net.on('disconnect',interrupted);
@@ -1464,9 +1581,17 @@
       }
       if(ended&&onlineMode)return;
       if(p.type==='golems'&&onlineMode&&!net.state.isHost&&p.id===net.state.hostId){
-        for(const [id,x,y,dx,dy,shots] of p.bots||[]){
+        for(const [id,x,y,dx,dy,shots,cast] of p.bots||[]){
           const u=units.find(v=>v.isBot&&v.id===id);
           if(!u||u.hp<=0)continue;
+          if(cast){
+            Object.assign(u,{x:cast.x,y:cast.y,dx:cast.dx,dy:cast.dy});
+            if(cast.code==='Numpad6')u.energy=100;
+            if(cast.code==='Numpad8')u.buffCd=0;
+            if(cast.code==='Numpad9')u.fieldCd=0;
+            performAction(u,cast.code,true);
+            u.tx=x;u.ty=y;
+          }
           u.sampleAt=elapsed;u.vx=(x-u.tx)*8;u.vy=(y-u.ty)*8;u.tx=x;u.ty=y;u.dx=dx;u.dy=dy;
           if(shots>(u.shots||0)){u.shots=shots;fire(u);}
         }

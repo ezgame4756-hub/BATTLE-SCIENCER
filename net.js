@@ -125,20 +125,44 @@
     list.sort((a, b) => Number(!!b.creator) - Number(!!a.creator) || (a.joinedAt || 0) - (b.joinedAt || 0) || a.id.localeCompare(b.id));
     viewers = list.filter(m => m.spectator).length;
     const previous = new Map(members.map(m => [m.id,m]));
-    members = list.filter(m => !m.spectator).map(m => previous.get(m.id) || m);
-    hostId = members[0]?.id || '';
-    notifyRoom();
+    const former = previous.get(hostId);
+    members = list.filter(m => !m.spectator).map(m => {
+      const cached = previous.get(m.id);
+      return !cached || (m.creator && !cached.creator) ? m : cached;
+    });
+    if (former?.creator && members.includes(former)) {
+      members.splice(members.indexOf(former),1);
+      members.unshift(former);
+    }
+    const successor = members[0];
+    const transfer = former?.creator && successor && !members.some(m=>m.id===former.id) && !successor.creator;
+    if (transfer) {
+      // All peers use the same join order, excluding observers. Republish the new
+      // owner's role so clients joining later also discover the current host.
+      const {mode,isPublic,fillAI,aiCounts} = former;
+      Object.assign(successor,{creator:true,mode,isPublic,fillAI,aiCounts,
+        revision:former.revision+1,playing:false});
+      for (const member of members) member.ready=false;
+      if (successor.id === myId) {
+        const {presence_ref,id,...profile} = successor;
+        myProfile = profile;
+        channel.track(profile).catch(()=>{});
+      }
+    }
+    hostId = successor?.creator ? successor.id : '';
+    notifyRoom(transfer ? former.id : '');
     if (hostId === myId) publishLobby();
-    else if (!myProfile.spectator && members[0]?.creator && members.some(m => m.id === myId)) sendEvent('seat',{sync:true});
+    else if (members.length) sendEvent('seat',{sync:true});
   }
 
   // Presence identifies connections. Frequent lobby changes use host broadcasts.
-  function notifyRoom() {
-    emit('presence', { members, hostId, isHost: hostId === myId, myId, viewers });
+  function notifyRoom(previousHost='') {
+    emit('presence', { previousHost, members, hostId, isHost: hostId === myId, myId, viewers });
   }
   function publishLobby() {
-    sendEvent('lobby', { seats:members.map(({id,team,ready,readyRevision,fillAI,revision,playing}) =>
-      ({id,team,ready,readyRevision,fillAI,revision,playing})) });
+    const {mode,isPublic}=members[0];
+    sendEvent('lobby', { mode,isPublic,seats:members.map(({id,team,ready,readyRevision,fillAI,aiCounts,revision,playing}) =>
+      ({id,team,ready,readyRevision,fillAI,aiCounts,revision,playing})) });
   }
   function changeSeat(id, patch) {
     const seat = members.find(m => m.id === id);
@@ -183,7 +207,14 @@
       else if (payload.patch) changeSeat(payload.id, payload.patch);
     });
     room.on('broadcast',{event:'lobby'},({payload})=>{
-      if (!active() || payload.id !== hostId || !Array.isArray(payload.seats)) return;
+      if (!active() || !Array.isArray(payload.seats)) return;
+      // A freshly joined peer can receive the pre-transfer Presence snapshot.
+      // Reconcile it with the elected owner's room broadcast.
+      if (!hostId && members[0]?.id === payload.id && payload.seats[0]?.id === payload.id) {
+        hostId=payload.id;
+        Object.assign(members[0],{creator:true,mode:payload.mode,isPublic:!!payload.isPublic});
+      }
+      if (payload.id !== hostId) return;
       for (const seat of payload.seats) {
         const member = members.find(m => m.id === seat.id);
         if (!member) continue;
@@ -194,6 +225,7 @@
           member.revision = seat.revision;
           member.playing = seat.playing === true;
           member.fillAI = seat.fillAI === true;
+          member.aiCounts = Array.isArray(seat.aiCounts) ? seat.aiCounts : null;
         }
       }
       notifyRoom();
@@ -302,7 +334,7 @@
   }
 
   function sendEvent(event, payload) {
-    if (!channel || myProfile.spectator) return;
+    if (!channel || (myProfile.spectator && event !== 'seat')) return;
     channel.send({
       type: 'broadcast',
       event,

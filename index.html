@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#081322">
   <title>배틀 싸이언서 | 과학자 대전</title>
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
   <section id="title-screen" class="title-screen"><div class="title-art"></div><div class="title-copy"><div class="title-tag">THE THEORY OF EVERYTHING</div><h1>배틀<br><span>싸이언서</span></h1><p class="title-en">BATTLE SCIENCER</p><p class="title-description">과학의 법칙이 전투가 되는 순간.<br>빛과 시공간을 다루는 아인슈타인이 되어 싸워라.</p><button id="start-game">테스트</button><nav><button id="online">온라인 대전 (베타)</button><button id="showcase">궁극기 체험</button><button id="guide">캐릭터 선택</button><button id="settings">설정</button></nav><small>WASD 이동  ·  숫자 패드 7 / 8 / 9 / 6  ·  Esc 일시정지</small></div><div class="title-number">01 <span>/ EINSTEIN</span></div></section>
@@ -46,7 +46,8 @@
     <div class="team-box blue"><h3>블루 팀</h3><ul id="team0"></ul></div>
     <div class="team-box red"><h3>레드 팀</h3><ul id="team1"></ul></div>
   </div>
-  <div class="room-options"><label><input type="checkbox" id="fillAI"> 빈자리 AI 채우기</label><span id="readyCount" aria-live="polite"></span></div>
+  <div class="room-options"><label>빈자리 AI <select id="fillAI" disabled><option value="off">끄기</option><option value="all">전부 채우기</option><option value="custom">일부 채우기</option></select></label><span id="readyCount" aria-live="polite"></span></div>
+  <div id="aiCounts" hidden><label>블루 팀 AI <select id="blueAI" disabled></select></label><label>레드 팀 AI <select id="redAI" disabled></select></label></div>
   <div class="room-actions"><button type="button" id="readyMatch">레디</button><button type="button" id="switchTeam">팀 변경</button><button type="button" id="startMatch" disabled>방장만 시작 가능</button></div>
 </div>
 <output id="lobbyNotice" aria-live="polite"></output></section></dialog>
@@ -56,7 +57,7 @@
       <div class="game-panel"><div class="canvas-wrap"><canvas id="game" width="960" height="600" aria-label="아인슈타인 전투 훈련장"></canvas><button id="watchExit" hidden>관전 중 · 나가기</button><div id="pause-menu" class="overlay hidden"><div><span class="eyebrow">PAUSED</span><h2>일시정지</h2><p>Esc 키를 누르면 계속합니다</p><div class="pause-actions"><button id="pause">계속하기 (Esc)</button><button id="mute">소리 켬</button><button id="restart">다시 시작 <span>↻</span></button><button id="home">메인</button></div></div></div><div id="overlay" class="overlay hidden"><div><span class="eyebrow">SIMULATION COMPLETE</span><h2 id="result"></h2><p id="result-detail"></p><button id="resultHome" hidden>메인</button> <button id="again">다시 도전하기 →</button></div></div></div><div id="hud"></div><div class="game-bottom"><span><b class="blue-dot"></b> 아인슈타인</span><span><b class="red-dot"></b> 훈련 상대</span><span class="hint">벽 뒤에서도 E=mc²는 관통해요</span></div></div>
       <aside><div class="side-title"><span class="eyebrow">SCIENTIST 001</span><h2>ALBERT<br><em>EINSTEIN</em></h2><p>공격과 제어를 겸비한 균형형</p></div><div class="status"><div><span>체력</span><strong id="hp">1000 / 1000</strong></div><div class="track"><div id="hpbar"></div></div><div><span>궁극기 에너지</span><strong id="energy">100%</strong></div><div class="track energy"><div id="energybar"></div></div></div><div class="skills"><div><kbd>7</kbd><span><strong>광양자</strong><small>전방 자동 조준 · 적과 벽에 막힘</small></span><b id="basic">준비</b></div><div><kbd>8</kbd><span><strong>특수 상대성 이론</strong><small>4초간 평타 강화</small></span><b id="buff">준비</b></div><div><kbd>9</kbd><span><strong>공간 왜곡</strong><small>주변 적과 탄환 감속</small></span><b id="field">준비</b></div><div><kbd>6</kbd><span><strong>E=mc²</strong><small>적과 장애물 관통</small></span><b id="ultimate">충전 중</b></div></div><div class="controls"><strong>조작 가이드</strong><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 이동 · 바라보는 방향의 가장 가까운 적 자동 조준</p><p>오른쪽 숫자 패드 사용 · Num Lock 켜기</p></div></aside>
     </section><footer>PROTOTYPE BUILD 01 <span>수치는 플레이 테스트를 위한 임시 설정입니다.</span></footer>
-  </main><script src="supabase-config.js"></script><script src="net.js?v=15"></script><script src="academy.js?v=11"></script><script src="battle-effects.js"></script><script src="finales.js"></script><script src="battle-audio.js"></script><script src="game.js?v=15"></script>
+  </main><script src="supabase-config.js"></script><script src="net.js?v=17"></script><script src="academy.js?v=11"></script><script src="battle-effects.js"></script><script src="finales.js"></script><script src="battle-audio.js"></script><script src="game.js?v=17"></script>
   <script>
     const viewer=document.createElement('script');
     if(location.protocol==='file:')viewer.src='arena3d.offline.js';
