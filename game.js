@@ -1459,9 +1459,19 @@
   let prefs={};
   try{prefs=JSON.parse(localStorage.getItem('battle.v1'))||{}}catch{}
   let layout=prefs.layout||base,nickname=prefs.nickname||'아인슈타인',pending=-1,draft,slot=0;
-  const defaultTouch={enabled:matchMedia('(pointer: coarse)').matches,joyScale:100,skillScale:100,joyPos:{x:12,y:82},skillPos:{x:86,y:80}};
+  const isMobileDevice=()=>/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches;
+  const defaultTouch={enabled:isMobileDevice(),userToggled:false,joyScale:100,skillScale:100,joyPos:{x:14,y:76},skillPos:{x:86,y:76}};
   let touchPrefs={...defaultTouch,...(prefs.touch||{}),joyPos:{...defaultTouch.joyPos,...(prefs.touch?.joyPos||{})},skillPos:{...defaultTouch.skillPos,...(prefs.touch?.skillPos||{})}};
+  if(isMobileDevice()&&!touchPrefs.userToggled)touchPrefs.enabled=true;
   let touchVec={x:0,y:0},editingTouch=false;
+  function enterMobileFullscreen(){
+    if(!isMobileDevice()&&!touchPrefs.enabled)return;
+    const el=document.documentElement;
+    if(!document.fullscreenElement){
+      const req=el.requestFullscreen||el.webkitRequestFullscreen;
+      if(req)try{Promise.resolve(req.call(el)).then(()=>{screen.orientation?.lock?.('landscape').catch(()=>{});}).catch(()=>{});}catch{}
+    }
+  }
   const book=by('book');
   muted=!!prefs.muted;sfx.setMuted(muted);
   mute.textContent=muted?'소리 끔':'소리 켬';
@@ -1473,9 +1483,11 @@
     const tc=by('touch-controls'),joy=by('joy-pad'),sp=by('skill-pad');
     if(!tc||!joy||!sp)return;
     const inGame=title.classList.contains('closed')&&!ended&&!paused;
+    document.body.classList.toggle('mobile-mode',touchPrefs.enabled&&title.classList.contains('closed'));
     tc.hidden=!(editingTouch||(touchPrefs.enabled&&inGame));
     tc.classList.toggle('editing',editingTouch);
     by('edit-touch-bar').hidden=!editingTouch;
+    by('mobile-top-btns').hidden=editingTouch||!inGame;
     joy.style.setProperty('--joy-scale',touchPrefs.joyScale/100);
     sp.style.setProperty('--skill-scale',touchPrefs.skillScale/100);
     joy.style.left=touchPrefs.joyPos.x+'%';joy.style.top=touchPrefs.joyPos.y+'%';joy.style.bottom='auto';
@@ -1528,7 +1540,11 @@
   by('touchOn').checked=touchPrefs.enabled;
   by('joyScale').value=touchPrefs.joyScale;
   by('skillScale').value=touchPrefs.skillScale;
-  by('touchOn').onchange=()=>{touchPrefs.enabled=by('touchOn').checked;applyTouchPrefs();persist();};
+  by('touchOn').onchange=()=>{touchPrefs.enabled=by('touchOn').checked;touchPrefs.userToggled=true;applyTouchPrefs();persist();};
+  by('mobilePauseBtn').onclick=e=>{e.stopPropagation();toggle();};
+  by('mobileFsBtn').onclick=e=>{e.stopPropagation();if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});else enterMobileFullscreen();};
+  by('start-game').addEventListener('click',enterMobileFullscreen);
+  by('showcase').addEventListener('click',enterMobileFullscreen);
   by('joyScale').oninput=()=>{touchPrefs.joyScale=Number(by('joyScale').value);applyTouchPrefs();};
   by('skillScale').oninput=()=>{touchPrefs.skillScale=Number(by('skillScale').value);applyTouchPrefs();};
   by('editTouch').onclick=()=>{book.close();editingTouch=true;applyTouchPrefs();};
