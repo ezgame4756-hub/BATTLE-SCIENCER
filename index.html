@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://battle-sciencer.vercel.app/assets/og-banner.png">
   <meta property="og:url" content="https://battle-sciencer.vercel.app/">
   <title>배틀 싸이언서 | 과학자 대전</title>
-  <link rel="stylesheet" href="style.css?v=32">
+  <link rel="stylesheet" href="style.css?v=33">
 </head>
 <body>
   <section id="title-screen" class="title-screen"><div class="title-art"></div><div class="title-copy"><div class="title-tag">THE THEORY OF EVERYTHING</div><h1>배틀<br><span>싸이언서</span></h1><p class="title-en">BATTLE SCIENCER</p><p class="title-description">과학의 법칙이 전투가 되는 순간.<br>빛과 시공간을 다루는 아인슈타인이 되어 싸워라.</p><button id="start-game">테스트</button><nav><button id="online">온라인 대전 (베타)</button><button id="showcase">궁극기 체험</button><button id="guide">캐릭터 선택</button><button id="settings">설정</button></nav><small>WASD 이동  ·  숫자 패드 7 / 8 / 9 / 6  ·  Esc 일시정지</small></div><div class="title-number">01 <span>/ EINSTEIN</span></div></section>
@@ -127,11 +127,11 @@
       <button type="button" class="touch-btn atk" data-code="Numpad7">공격</button>
     </div>
   </div>
-  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=32"></script><script src="battle-effects.js?v=32"></script><script src="finales.js?v=32"></script><script src="battle-audio.js?v=32"></script><script src="game.js?v=32"></script>
+  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=33"></script><script src="battle-effects.js?v=33"></script><script src="finales.js?v=33"></script><script src="battle-audio.js?v=33"></script><script src="game.js?v=33"></script>
   <script>
     const viewer=document.createElement('script');
     if(location.protocol==='file:')viewer.src='arena3d.offline.js';
-    else {viewer.type='module';viewer.src='arena3d.js?v=32';}
+    else {viewer.type='module';viewer.src='arena3d.js?v=33';}
     viewer.onerror=()=>{document.getElementById('model-status').textContent='3D 로딩 실패 · 게임 실행.bat으로 열어 주세요.'};
     document.body.append(viewer);
     if('serviceWorker' in navigator && location.protocol.startsWith('http')){

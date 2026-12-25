@@ -1460,7 +1460,7 @@
   try{prefs=JSON.parse(localStorage.getItem('battle.v1'))||{}}catch{}
   let layout=prefs.layout||base,nickname=prefs.nickname||'아인슈타인',pending=-1,draft,slot=0;
   const isMobileDevice=()=>/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches;
-  const defaultTouch={enabled:isMobileDevice(),userToggled:false,joyScale:100,skillScale:100,joyPos:{x:14,y:76},skillPos:{x:86,y:76}};
+  const defaultTouch={enabled:isMobileDevice(),userToggled:false,joyScale:100,skillScale:100,joyPos:{x:15,y:74},skillPos:{x:84,y:72}};
   let touchPrefs={...defaultTouch,...(prefs.touch||{}),joyPos:{...defaultTouch.joyPos,...(prefs.touch?.joyPos||{})},skillPos:{...defaultTouch.skillPos,...(prefs.touch?.skillPos||{})}};
   if(isMobileDevice()&&!touchPrefs.userToggled)touchPrefs.enabled=true;
   let touchVec={x:0,y:0},editingTouch=false;
@@ -1488,10 +1488,20 @@
     tc.classList.toggle('editing',editingTouch);
     by('edit-touch-bar').hidden=!editingTouch;
     by('mobile-top-btns').hidden=editingTouch||!inGame;
-    joy.style.setProperty('--joy-scale',touchPrefs.joyScale/100);
-    sp.style.setProperty('--skill-scale',touchPrefs.skillScale/100);
-    joy.style.left=touchPrefs.joyPos.x+'%';joy.style.top=touchPrefs.joyPos.y+'%';joy.style.bottom='auto';
-    sp.style.left=touchPrefs.skillPos.x+'%';sp.style.top=touchPrefs.skillPos.y+'%';sp.style.bottom='auto';
+    const autoFit=Math.min(1,Math.max(.58,Math.min(innerWidth/760,innerHeight/400)));
+    const js=(touchPrefs.joyScale/100)*autoFit,ss=(touchPrefs.skillScale/100)*autoFit;
+    joy.style.setProperty('--joy-scale',js);
+    sp.style.setProperty('--skill-scale',ss);
+    const jHalfX=Math.min(45,(64*js+10)/Math.max(1,innerWidth)*100);
+    const jHalfY=Math.min(45,(64*js+10)/Math.max(1,innerHeight)*100);
+    const sHalfX=Math.min(45,(95*ss+10)/Math.max(1,innerWidth)*100);
+    const sHalfY=Math.min(45,(88*ss+10)/Math.max(1,innerHeight)*100);
+    joy.style.left=clamp(touchPrefs.joyPos.x,jHalfX,100-jHalfX)+'%';
+    joy.style.top=clamp(touchPrefs.joyPos.y,jHalfY,100-jHalfY)+'%';
+    joy.style.bottom='auto';
+    sp.style.left=clamp(touchPrefs.skillPos.x,sHalfX,100-sHalfX)+'%';
+    sp.style.top=clamp(touchPrefs.skillPos.y,sHalfY,100-sHalfY)+'%';
+    sp.style.bottom='auto';
   }
   // Prevent unwanted browser selection, drag-save, context menus & pull-to-refresh
   window.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault();});
