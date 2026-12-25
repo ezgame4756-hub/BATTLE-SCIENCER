@@ -255,3 +255,26 @@ dialog button:disabled{opacity:.4;cursor:default}
 #roster-grid .char-card img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:76% 18%;display:block;background:#050d18}
 #roster-grid .char-card span{padding:9px 8px;font:800 14px 'Malgun Gothic',sans-serif;color:#eef7ff;background:#091a2c;border-top:2px solid var(--c,#69f4ee)}
 @media(max-width:640px){#roster-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+/* Prevent text selection, context-menu drag saving, and mobile pull-to-refresh */
+html,body{overscroll-behavior:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+input,textarea{user-select:text;-webkit-user-select:text}
+img,canvas{-webkit-user-drag:none;user-drag:none}
+/* Mobile virtual joystick & skill pad */
+.touch-settings{margin-top:14px;padding:12px;border-radius:8px;background:#06152699;border:1px solid #2b5468;display:grid;gap:8px}
+.touch-settings input[type=range]{width:100%;height:auto;accent-color:#56e4ff}
+#editTouch{width:100%;border-radius:6px;font-weight:700}
+#touch-controls{position:fixed;inset:0;pointer-events:none;z-index:20;touch-action:none}
+#joy-pad{position:fixed;left:12%;bottom:18%;width:128px;height:128px;transform:translate(-50%,50%) scale(var(--joy-scale,1));border-radius:50%;background:radial-gradient(circle,rgba(20,62,92,.36),rgba(7,22,40,.62));border:2px solid rgba(113,239,255,.6);box-shadow:0 6px 24px rgba(0,0,0,.45);pointer-events:auto;touch-action:none}
+#joy-knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e8fdff,#54ddff 65%,#1279a6);border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.5);pointer-events:none}
+#skill-pad{position:fixed;left:86%;bottom:20%;width:190px;height:175px;transform:translate(-50%,50%) scale(var(--skill-scale,1));pointer-events:auto;touch-action:none}
+.touch-btn{position:absolute;border-radius:50%;border:2px solid #71efff;background:rgba(10,30,50,.78);color:#fff;font:800 12px 'Malgun Gothic',sans-serif;box-shadow:0 5px 16px rgba(0,0,0,.5);cursor:pointer;touch-action:none}
+.touch-btn:active,.touch-btn.pressed{transform:scale(.92);filter:brightness(1.25)}
+.touch-btn.atk{right:6px;bottom:6px;width:74px;height:74px;font-size:14px;background:linear-gradient(155deg,#1d6b8a,#0d364f)}
+.touch-btn.s1{right:86px;bottom:14px;width:58px;height:58px}
+.touch-btn.s2{right:76px;bottom:84px;width:58px;height:58px}
+.touch-btn.ult{right:8px;bottom:92px;width:64px;height:64px;border-color:#ffd451;color:#fff6c2;background:linear-gradient(155deg,#664c12,#2b1f07)}
+#touch-controls.editing{pointer-events:auto;background:rgba(4,12,24,.45)}
+#touch-controls.editing #joy-pad,#touch-controls.editing #skill-pad{outline:2px dashed #ffd451;outline-offset:6px;cursor:grab}
+#edit-touch-bar{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(8,24,42,.95);border:1px solid #ffd451;color:#fff;font-size:13px;font-weight:700;pointer-events:auto;white-space:nowrap}
+#edit-touch-bar button{padding:7px 12px;border-radius:6px;border:1px solid #71efff;background:#103552;color:#fff;font-weight:800;cursor:pointer}
+#doneTouchPos{background:#ffd451!important;color:#142033!important;border-color:#fff3a6!important}

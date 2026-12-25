@@ -1,0 +1,26 @@
+{
+  "name": "배틀 싸이언서 (Battle Sciencer)",
+  "short_name": "배틀싸이언서",
+  "description": "위대한 과학자들이 자신의 이론과 발견으로 싸우는 실시간 3D 대전 게임",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#081322",
+  "theme_color": "#081322",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

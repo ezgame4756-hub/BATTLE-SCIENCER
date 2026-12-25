@@ -792,7 +792,7 @@
       if(u.hp<=0){u.vx=u.vy=0;continue;}
       if(u.stun>0){u.stun=Math.max(0,u.stun-dt);u.vx=u.vy=0;continue;}
       if(u.isPlayer&&!spectating){
-        let mx=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),my=(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0);
+        let mx=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0)+touchVec.x,my=(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0)+touchVec.y;
         if(u.punch){mx=my=0;u.vx=u.vy=0;}if(mx||my){const n=length(mx,my);u.dx=mx/n;u.dy=my/n;}
         const speed=config.speed*(u.buff?1.22:1)*(u.phase?1.45:u.immune?1.2:u.frenzy||(u.character==='archimedes'&&u.armor)?1.35:1)*(u.slow?.48:1)*(grounded(u)?.55:1);
         const targetX=mx?mx/length(mx,my)*speed:0,targetY=my?my/length(mx,my)*speed:0;
@@ -1459,13 +1459,81 @@
   let prefs={};
   try{prefs=JSON.parse(localStorage.getItem('battle.v1'))||{}}catch{}
   let layout=prefs.layout||base,nickname=prefs.nickname||'아인슈타인',pending=-1,draft,slot=0;
+  const defaultTouch={enabled:matchMedia('(pointer: coarse)').matches,joyScale:100,skillScale:100,joyPos:{x:12,y:82},skillPos:{x:86,y:80}};
+  let touchPrefs={...defaultTouch,...(prefs.touch||{}),joyPos:{...defaultTouch.joyPos,...(prefs.touch?.joyPos||{})},skillPos:{...defaultTouch.skillPos,...(prefs.touch?.skillPos||{})}};
+  let touchVec={x:0,y:0},editingTouch=false;
   const book=by('book');
   muted=!!prefs.muted;sfx.setMuted(muted);
   mute.textContent=muted?'소리 끔':'소리 켬';
   sceneOn.checked=prefs.scene??true;motionOn.checked=prefs.motion??true;
   function persist(){
-    try{localStorage.setItem('battle.v1',JSON.stringify({layout,nickname,muted,scene:sceneOn.checked,motion:motionOn.checked}))}catch{}
+    try{localStorage.setItem('battle.v1',JSON.stringify({layout,nickname,muted,scene:sceneOn.checked,motion:motionOn.checked,touch:touchPrefs}))}catch{}
   }
+  function applyTouchPrefs(){
+    const tc=by('touch-controls'),joy=by('joy-pad'),sp=by('skill-pad');
+    if(!tc||!joy||!sp)return;
+    const inGame=title.classList.contains('closed')&&!ended&&!paused;
+    tc.hidden=!(editingTouch||(touchPrefs.enabled&&inGame));
+    tc.classList.toggle('editing',editingTouch);
+    by('edit-touch-bar').hidden=!editingTouch;
+    joy.style.setProperty('--joy-scale',touchPrefs.joyScale/100);
+    sp.style.setProperty('--skill-scale',touchPrefs.skillScale/100);
+    joy.style.left=touchPrefs.joyPos.x+'%';joy.style.top=touchPrefs.joyPos.y+'%';joy.style.bottom='auto';
+    sp.style.left=touchPrefs.skillPos.x+'%';sp.style.top=touchPrefs.skillPos.y+'%';sp.style.bottom='auto';
+  }
+  // Prevent unwanted browser selection, drag-save, context menus & pull-to-refresh
+  window.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault();});
+  window.addEventListener('dragstart',e=>e.preventDefault());
+  // Virtual joystick (multi-touch safe)
+  const joyPad=by('joy-pad'),joyKnob=by('joy-knob'),skillPad=by('skill-pad');
+  let joyId=null;
+  function updateKnob(cx,cy){
+    const r=joyPad.getBoundingClientRect(),ox=r.left+r.width/2,oy=r.top+r.height/2;
+    const max=r.width*.38,dx=cx-ox,dy=cy-oy,d=Math.hypot(dx,dy)||1,cl=Math.min(d,max);
+    const nx=(dx/d)*(cl/max),ny=(dy/d)*(cl/max);
+    touchVec.x=nx;touchVec.y=ny;
+    joyKnob.style.transform=`translate(${nx*42}px,${ny*42}px)`;
+  }
+  joyPad.addEventListener('pointerdown',e=>{
+    if(editingTouch)return;
+    e.preventDefault();joyId=e.pointerId;joyPad.setPointerCapture(e.pointerId);updateKnob(e.clientX,e.clientY);
+  });
+  joyPad.addEventListener('pointermove',e=>{if(!editingTouch&&e.pointerId===joyId)updateKnob(e.clientX,e.clientY);});
+  function releaseJoy(e){if(e.pointerId!==joyId)return;joyId=null;touchVec.x=0;touchVec.y=0;joyKnob.style.transform='';}
+  joyPad.addEventListener('pointerup',releaseJoy);joyPad.addEventListener('pointercancel',releaseJoy);
+  // Touch skill buttons
+  document.querySelectorAll('#skill-pad .touch-btn').forEach(btn=>{
+    const code=btn.dataset.code;
+    btn.addEventListener('pointerdown',e=>{
+      if(editingTouch)return;
+      e.preventDefault();btn.setPointerCapture(e.pointerId);btn.classList.add('pressed');
+      if(code==='Numpad7')keys.add(code);else action(code);
+    });
+    const rel=()=>{btn.classList.remove('pressed');if(code==='Numpad7')keys.delete(code);};
+    btn.addEventListener('pointerup',rel);btn.addEventListener('pointercancel',rel);
+  });
+  // Drag-to-reposition touch UI in edit mode
+  function bindDrag(el,key){
+    let dragging=false;
+    el.addEventListener('pointerdown',e=>{if(!editingTouch)return;e.preventDefault();dragging=true;el.setPointerCapture(e.pointerId);});
+    el.addEventListener('pointermove',e=>{
+      if(!dragging||!editingTouch)return;
+      touchPrefs[key]={x:clamp(e.clientX/innerWidth*100,6,94),y:clamp(e.clientY/innerHeight*100,14,92)};
+      applyTouchPrefs();
+    });
+    el.addEventListener('pointerup',()=>dragging=false);
+    el.addEventListener('pointercancel',()=>dragging=false);
+  }
+  bindDrag(joyPad,'joyPos');bindDrag(skillPad,'skillPos');
+  by('touchOn').checked=touchPrefs.enabled;
+  by('joyScale').value=touchPrefs.joyScale;
+  by('skillScale').value=touchPrefs.skillScale;
+  by('touchOn').onchange=()=>{touchPrefs.enabled=by('touchOn').checked;applyTouchPrefs();persist();};
+  by('joyScale').oninput=()=>{touchPrefs.joyScale=Number(by('joyScale').value);applyTouchPrefs();};
+  by('skillScale').oninput=()=>{touchPrefs.skillScale=Number(by('skillScale').value);applyTouchPrefs();};
+  by('editTouch').onclick=()=>{book.close();editingTouch=true;applyTouchPrefs();};
+  by('resetTouchPos').onclick=()=>{touchPrefs.joyPos={...defaultTouch.joyPos};touchPrefs.skillPos={...defaultTouch.skillPos};touchPrefs.joyScale=100;touchPrefs.skillScale=100;by('joyScale').value=100;by('skillScale').value=100;applyTouchPrefs();};
+  by('doneTouchPos').onclick=()=>{editingTouch=false;persist();applyTouchPrefs();};
   function refresh(){
     const labels=layout.map(keyName);
     const moveText=labels.slice(0,4).join(' ')+' 이동';
@@ -2021,6 +2089,6 @@
       for(const h of hits)h.t+=dt;for(const e of explosions)e.t+=dt;explosions=explosions.filter(e=>e.t<(e.ultimate?1.8:.75));
       hits=hits.filter(h=>h.t<.52);
     }
-    if(!ended&&title.classList.contains('closed')){draw();feedback();if(intro)cutIn();}requestAnimationFrame(loop);}reset();requestAnimationFrame(loop);
+    if(!ended&&title.classList.contains('closed')){draw();feedback();if(intro)cutIn();}applyTouchPrefs();requestAnimationFrame(loop);}reset();requestAnimationFrame(loop);
 })();
 
