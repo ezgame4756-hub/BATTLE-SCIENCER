@@ -53,12 +53,12 @@ for(let seed=1;seed<=seeds;seed++){
   // Balanced exposure: rotate through a shuffled roster, alternating teams.
   let n=seed*7237;
   const shuffled=ids.slice();
-  for(let i=9;i>0;i--){
+  for(let i=shuffled.length-1;i>0;i--){
     n=(Math.imul(n,1664525)+1013904223)>>>0;
     const j=Math.floor(n/4294967296*(i+1));
     [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
   }
-  for(let i=0;i<10;i++){
+  for(let i=0;i<ids.length;i++){
     const lineup=shuffled.concat(shuffled).slice(i,i+6);
     match(lineup,seed*173);match([lineup[1],lineup[0],lineup[3],lineup[2],lineup[5],lineup[4]],seed*173);
   }

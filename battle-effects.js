@@ -69,6 +69,8 @@ window.createSkillEffects = function(ctx) {
           case 'tesla':bolt(0,-21,27,0,color,t);bolt(0,21,27,0,color,t+.2);break;
           case 'schrodinger':
             for(const side of [-1,1])ring(0,side*4,8,14,color,2,side*t);break;
+          case 'archimedes':
+            path([[0,0],[46,-18],[63,-16]],color,7);star(52,-17,18,'white');break;
           case 'galileo':star(0,0,19,'#ffffdf');path([[-8,0],[48,0]],color,2);break;
         }
         ctx.restore();continue;
@@ -146,6 +148,15 @@ window.createSkillEffects = function(ctx) {
             path([[-14,-6],[0,0],[-14,6]],color,3);
             poly(-21,0,4+i%4,5,a+t,'#ffe2a8',1.5);ctx.restore();
           }break;
+        case 'archimedes':
+          if(k===1){
+            for(let i=0;i<4;i++)ring(0,-i*15*s,36+i*3,12,i%2?color:'#5fffea',3);
+          }else{
+            poly(0,-9,24,3,-Math.PI/2,color,4);
+            path([[-r,-20+r*.34],[r,-20-r*.34]],color,6);
+            star(r,-20-r*.34,16,'white');
+          }
+          break;
         case 'darwin':
           if(ult){
             for(const side of [-1,1])for(let j=0;j<3;j++)

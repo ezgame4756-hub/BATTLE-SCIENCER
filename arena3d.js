@@ -171,7 +171,7 @@ try {
   }
   const punchGeo=new THREE.BoxGeometry(.65,.20,1),punchMaterial=new THREE.MeshBasicMaterial({color:'#a650ff',transparent:true,opacity:.75});
   function clear(group){while(group.children.length)group.remove(group.children[0]);}
-  function setPosition(object,u){object.position.set((u.x-480)*.02,0,(u.y-300)*.02);}
+  function setPosition(object,u){object.position.set((u.x-480)*.02,u.lift>0?1.4*Math.sin(Math.PI*u.lift/.8):0,(u.y-300)*.02);}
   let turing,golem;
   const joints=new WeakMap();
   function animateParts(actor,u,t,robot=false){
@@ -210,6 +210,11 @@ try {
           wing.visible=!!(u.frenzy||u.flight);
           wing.rotation.z=side*(.23+.37*Math.sin(t*12));
         }
+      }
+      if(u.character==='archimedes'){
+        parts.Shoulder1.rotation.x=-walking*.35-cast*(u.skill===3?2.1:1.25);
+        parts.Jacket.rotation.y=cast*(u.skill===2?1.1:.56);
+        parts.Elbow1.rotation.z=-cast*.53;
       }
       if(u.character==='galileo')parts['Shoulder-1'].rotation.x=-.14-Math.min(.65,cast);
     }

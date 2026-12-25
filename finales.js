@@ -4,15 +4,15 @@ window.createFinales=function(ctx){
   const palettes={
     einstein:['#b34cff','#ff9efa'],curie:['#9cff32','#f2ff99'],turing:['#ff309a','#ffcb67'],
     bohr:['#35dfff','#ffcc4b'],newton:['#ff721d','#ffe782'],darwin:['#96ff42','#ff9334'],
-    hawking:['#9b50ff','#ff993d'],tesla:['#16eaff','#b9fcff'],schrodinger:['#ff54cb','#7d58ff'],galileo:['#ffbf26','#fff1a6']
+    hawking:['#9b50ff','#ff993d'],tesla:['#16eaff','#b9fcff'],schrodinger:['#ff54cb','#7d58ff'],archimedes:['#ffcf55','#59ffef'],galileo:['#ffbf26','#fff1a6']
   };
   const durations={einstein:.82,curie:1.95,turing:6.55,bohr:3.4,newton:1.52,darwin:6,
-    hawking:3.7,tesla:3.35,schrodinger:5,galileo:2.46};
+    hawking:3.7,tesla:3.35,schrodinger:5,archimedes:1.45,galileo:2.46};
   const sat=x=>Math.max(0,Math.min(1,x));
   function begin(u,fields){
     const id=u.character;
     const target=fields.find(f=>f.u===u&&f.life===f.duration&&
-      (f.kind==='hole'||f.kind==='apple'||f.kind==='meteor'||(f.kind==='orbit'&&!f.follow)));
+      (f.kind==='lever'||f.kind==='hole'||f.kind==='apple'||f.kind==='meteor'||(f.kind==='orbit'&&!f.follow)));
     const point=id==='turing'?u.golem:target||(['darwin','tesla','schrodinger'].includes(id)?u:{x:u.x,y:u.y});
     live.push({id,u,point,t:0,end:durations[id],dir:u.punch&&{dx:u.punch.dx,dy:u.punch.dy}});
   }
@@ -206,6 +206,26 @@ window.createFinales=function(ctx){
         const a=sat(1-t*.7);ctx.scale(1+a,1+a);ctx.translate(0,-35);
         stroke([[-27,0],[-32,-25],[-13,-16],[13,-16],[32,-25],[27,0],[14,13],[0,17],[-14,13],[-27,0]],'#211239bc',1,true);
         for(const side of [-1,1]){star(side*12,-4,7,c);for(let j=0;j<3;j++)stroke([[side*17,3],[side*42,j*6-4]],h,2);}
+      }else if(id==='archimedes'){
+        if(t<.7){
+          const y=-40-126*Math.sin(Math.PI*t/.7);
+          stroke([[-114,4],[-88,-53],[-62,4]],c,4);
+          stroke([[-176,-106-y],[0,y+40]],c,13);
+          stroke([[-176,-106-y],[0,y+40]],'white',3);
+          flare(0,y,85,h);
+          ctx.save();ctx.translate(0,y);ctx.rotate(t*3);
+          ctx.fillStyle='#116da7';ctx.beginPath();ctx.arc(0,0,40,0,tau);ctx.fill();
+          stroke([[-32,-17],[-15,-34],[6,-25],[1,-7],[-10,2],[-20,26],[-25,7]],h,1,true);
+          stroke([[13,1],[33,-14],[36,8],[18,28],[8,13]],h,1,true);
+          ellipse(0,0,40,40,h,3);ellipse(0,0,56,13,c,3);
+          ctx.restore();
+        }else{
+          impact(t-.7,c,172);impact(t-.81,h,137);
+          for(let i=0;i<12;i++){
+            const a=i*tau/12,l=165*sat((t-.7)*3);
+            star(l*Math.cos(a),l*.74*Math.sin(a),10,i%2?c:h);
+          }
+        }
       }else if(id==='galileo'){
         for(let j=0;j<5;j++){
           const age=t-(.45+j*.33),x=(j-2)*22;

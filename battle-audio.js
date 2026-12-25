@@ -10,6 +10,7 @@ window.createBattleAudio=function(){
     hawking:['spray:1.5 spark:.68','void:1.43 rise:1.15','phase:1.16 slash:1.26','void'],
     tesla:['spark:.89','servo:1.63 spark:1.15','storm:1.58','storm'],
     schrodinger:['card:1.5 spray:1.42','phase:1.53','phase:1.27 spark:1.4','phase'],
+    archimedes:['crush:1.45 slash:.85','phase:1.14 cloud:1.45','void:1.24 storm:.8','meteor:.7'],
     galileo:['spark:1.32 slash:.97','card:.95 rise:1.72','meteor:1.53','meteor']
   };
   const samples=new Map(),last=new Map(),pool=[];
