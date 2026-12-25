@@ -135,10 +135,36 @@ dialog button:disabled{opacity:.4;cursor:default}
 #watchExit{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:2;background:#072834;color:#86fff1;border:1px solid #86fff1;border-radius:8px;padding:8px 12px}
 .public-row button.watch{background:#83fff1;border-color:#83fff1}
 
-#aiCounts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-#aiCounts label{margin:0;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#061526;border-radius:6px;font-size:13px}
-#aiCounts label:first-child{color:#7df5ff}
-#aiCounts label:last-child{color:#ff9a93}
 #lobby select{background:#10384f;color:#fff;border:1px solid #4ca7b4;border-radius:6px;font:inherit;padding:7px}
 #lobby select:disabled{opacity:.8}
-@media(max-width:460px){#aiCounts label{flex-direction:column;gap:4px}.room-options{flex-wrap:wrap}}
+
+#book:has(#lobby-room:not([hidden])){width:min(720px,96vw);padding:clamp(14px,3vw,26px)}
+#lobby-room .team-box{min-width:0;--team:#72efff}
+#lobby-room .red{--team:#ff8c93}
+#lobby-room h3{color:var(--team);letter-spacing:.06em}
+.team-box ul{grid-template-rows:repeat(3,68px)}
+#lobby-room li{padding:8px;gap:9px;align-items:center;flex-wrap:nowrap;justify-content:flex-start;border:1px solid #274659}
+.seat-no{color:#87a9bc;font:bold 11px monospace}
+#lobby-room .human-seat{background:linear-gradient(105deg,#173953,#102336)}
+#lobby-room .mine{border-color:var(--team)}
+.seat-avatar{flex:0 0 46px;height:46px;border:1px solid var(--team);border-radius:9px;background-size:cover;background-position:60% center}
+.human-seat div{min-width:0}
+.human-seat strong,.human-seat small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.human-seat strong{font-size:14px}
+.human-seat small{margin-top:4px;color:#b9d6e4;font-size:11px}
+#lobby-room .vacant,#lobby-room .ai-slot{border-style:dashed;color:#a3c2d4;background:#081c2c}
+#lobby-room li button{margin-left:auto;padding:8px 10px;border-radius:6px;font:700 12px monospace;white-space:nowrap}
+#lobby-room li button:disabled{opacity:.8}
+#lobby-room li button[aria-pressed=true]{background:#70f4e4;color:#07333b;border-color:#70f4e4}
+#lobby-room .locked{opacity:.47}
+#lobby-room .room-options{flex-wrap:wrap}
+@media(max-width:560px){
+ #lobby-room .team-box{padding:6px}
+ #lobby-room li{gap:5px;padding:5px;flex-wrap:wrap}
+ .seat-no{display:none}
+ .seat-avatar{flex-basis:30px;height:36px}
+ .human-seat div{flex:1}
+ .human-seat small{white-space:normal}
+ #lobby-room .room-actions button{min-width:80px;font-size:12px}
+ #lobby-room .room-head button{padding:7px}
+}

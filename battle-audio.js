@@ -16,8 +16,10 @@ window.createBattleAudio=function(){
   let muted=false,priorityUntil=0;
   for(const name of new Set(Object.values(kits).flat().join(' ').split(' ').map(k=>k.split(':')[0]))){
     const a=new Audio('assets/sfx/'+name+'.wav');
-    a.preload='auto';samples.set(name,a);
+    a.preload='auto';samples.set(name,a);pool.push(a);
   }
+  // Keep original samples warm. Only spare voices may change their source.
+  const spare=[],maxSpare=6;
   function stop(){
     for(const a of pool)a.pause();
     last.clear();priorityUntil=0;
@@ -36,10 +38,12 @@ window.createBattleAudio=function(){
       const [name,rate=1]=part.split(':'),src=samples.get(name);
       if(!src)continue;
       let a=pool.find(v=>v.paused&&v.src===src.src);
-      if(!a&&pool.length>=18)a=pool.find(v=>v.paused);
-      if(!a&&pool.length>=18&&priority)a=pool.reduce((x,y)=>x.volume<y.volume?x:y);
-      if(!a&&pool.length>=18)continue;
-      if(!a){a=src.cloneNode();pool.push(a);}
+      if(!a&&spare.length<maxSpare){
+        a=src.cloneNode();spare.push(a);pool.push(a);
+      }
+      if(!a)a=spare.find(v=>v.paused);
+      if(!a&&priority)a=spare.reduce((x,y)=>x.volume<y.volume?x:y);
+      if(!a)continue;
       if(a.src!==src.src)a.src=src.src;
       a.currentTime=0;a.preservesPitch=false;a.playbackRate=Number(rate);
       a.volume=volume*(i?.49:1);

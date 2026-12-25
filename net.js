@@ -139,8 +139,8 @@
     if (transfer) {
       // All peers use the same join order, excluding observers. Republish the new
       // owner's role so clients joining later also discover the current host.
-      const {mode,isPublic,fillAI,aiCounts} = former;
-      Object.assign(successor,{creator:true,mode,isPublic,fillAI,aiCounts,
+      const {mode,isPublic,aiMask} = former;
+      Object.assign(successor,{creator:true,mode,isPublic,aiMask,
         revision:former.revision+1,playing:false});
       for (const member of members) member.ready=false;
       if (successor.id === myId) {
@@ -150,6 +150,7 @@
       }
     }
     hostId = successor?.creator ? successor.id : '';
+    if (hostId === myId) assignSeats();
     notifyRoom(transfer ? former.id : '');
     if (hostId === myId) publishLobby();
     else if (members.length) sendEvent('seat',{sync:true});
@@ -159,22 +160,53 @@
   function notifyRoom(previousHost='') {
     emit('presence', { previousHost, members, hostId, isHost: hostId === myId, myId, viewers });
   }
+  // Keep each human's seat stable. Prefer open spaces before replacing a bot.
+  function assignSeats(){
+    const host=members[0], size=host.mode==='3v3'?3:1;
+    const taken=new Set();
+    const valid=m=>Number.isInteger(m.seat)&&m.seat>=0&&m.seat<size;
+    for(const m of members){
+      const key=m.team*3+m.seat;
+      if(valid(m)&&!taken.has(key))taken.add(key);
+      else delete m.seat;
+    }
+    for(const m of members){
+      if(valid(m))continue;
+      const order=[m.team,1-m.team].flatMap(team=>Array.from({length:size},(_,i)=>team*3+i));
+      const key=order.slice(0,size).find(k=>!taken.has(k)&&!(host.aiMask&(1<<k)))??order.find(k=>!taken.has(k));
+      if(key==null)continue;
+      taken.add(key);m.team=Math.floor(key/3);m.seat=key%3;
+      if(host.aiMask&(1<<key)){
+        host.aiMask&=~(1<<key);
+        for(const player of members)player.ready=false;
+      }
+    }
+  }
   function publishLobby() {
     const {mode,isPublic}=members[0];
-    sendEvent('lobby', { mode,isPublic,seats:members.map(({id,team,ready,readyRevision,fillAI,aiCounts,revision,playing}) =>
-      ({id,team,ready,readyRevision,fillAI,aiCounts,revision,playing})) });
+    sendEvent('lobby', { mode,isPublic,seats:members.map(({id,team,seat,character,name,ready,readyRevision,aiMask,revision,playing}) =>
+      ({id,team,seat,character,name,ready,readyRevision,aiMask,revision,playing})) });
   }
   function changeSeat(id, patch) {
     const seat = members.find(m => m.id === id);
     if (!seat || hostId !== myId) return;
+    if (patch.team != null && patch.team!==seat.team) {
+      if (members.filter(m=>m.team===patch.team).length >= (members[0].mode==='3v3'?3:1))return;
+      delete seat.seat;
+    }
     if (id === hostId) {
       Object.assign(seat, patch);
-      if (patch.playing || patch.fillAI != null) for (const m of members) m.ready = false;
+      if (patch.playing || patch.aiMask != null) for (const m of members) m.ready = false;
     } else if (!members[0].playing) {
       if (patch.team === 0 || patch.team === 1) seat.team = patch.team;
+      if (typeof patch.character==='string' && (['einstein','curie','turing'].includes(patch.character)||Object.hasOwn(window.academy,patch.character))) {
+        seat.character=patch.character;
+        if(typeof patch.name==='string')seat.name=patch.name.slice(0,24);
+      }
       seat.ready = patch.ready === true && patch.readyRevision === members[0].revision;
       seat.readyRevision = patch.readyRevision;
     }
+    assignSeats();
     publishLobby();
     notifyRoom();
   }
@@ -219,13 +251,15 @@
         const member = members.find(m => m.id === seat.id);
         if (!member) continue;
         member.team = seat.team === 1 ? 1 : 0;
+        member.seat = seat.seat;
+        if(typeof seat.name==='string')member.name=seat.name;
+        if(typeof seat.character==='string')member.character=seat.character;
         member.ready = seat.ready === true;
         member.readyRevision = seat.readyRevision;
         if (member.id === hostId) {
           member.revision = seat.revision;
           member.playing = seat.playing === true;
-          member.fillAI = seat.fillAI === true;
-          member.aiCounts = Array.isArray(seat.aiCounts) ? seat.aiCounts : null;
+          member.aiMask = seat.aiMask & 63;
         }
       }
       notifyRoom();
