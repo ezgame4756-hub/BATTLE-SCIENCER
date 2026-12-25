@@ -59,6 +59,61 @@
     if (listeners[event]) listeners[event](data);
   }
 
+  // Only public hosts publish Presence. Browsers subscribe without tracking.
+  const directory = 'battle-directory-v1';
+  let reader = null, readVersion = 0, listing = null, latest = null;
+  function stopBrowsing() {
+    readVersion++;
+    const old = reader;
+    reader = null;
+    if (old) {
+      old.realtime.disconnect();
+      old.removeAllChannels().catch(() => {});
+    }
+  }
+  async function browse() {
+    stopBrowsing();
+    const version = readVersion;
+    try {
+      const sb = await ensureClient();
+      if (version !== readVersion) return sb.realtime.disconnect();
+      reader = sb;
+      const feed = sb.channel(directory);
+      feed.on('presence', {event:'sync'}, () => {
+        if (reader !== sb) return;
+        const rooms = Object.values(feed.presenceState()).flat().filter(r =>
+          typeof r.code === 'string' && r.code.length <= 8 && r.code &&
+          typeof r.name === 'string' && ['1v1','3v3'].includes(r.mode) &&
+          Number.isInteger(r.count) && r.count > 0 && r.count < (r.mode === '3v3' ? 6 : 2));
+        emit('rooms', rooms);
+      }).subscribe(status => {
+        if (reader === sb && ['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)) emit('rooms', null);
+      });
+    } catch { if (version === readVersion) emit('rooms', null); }
+  }
+  function unlist() {
+    const old = listing;
+    listing = latest = null;
+    if (old && client) client.removeChannel(old).catch(() => {});
+  }
+  function advertise(data) {
+    if (!client || !myId || hostId !== myId || !myProfile.isPublic) return;
+    if (latest?.count === data.count) return;
+    latest = data;
+    if (listing) {
+      if (listing.state === 'joined') listing.track(data);
+      return;
+    }
+    const feed = listing = client.channel(directory, {config:{presence:{key:myId}}});
+    feed.on('presence', {event:'sync'}, () => {}).subscribe(async status => {
+      if (listing !== feed) return;
+      if (status === 'SUBSCRIBED') {
+        const result = await feed.track(latest);
+        if (listing === feed && result !== 'ok') emit('listingError');
+      } else if (listing === feed) emit('listingError');
+    });
+  }
+
   function syncPresence() {
     if (!channel) return;
     const state = channel.presenceState();
@@ -67,7 +122,7 @@
       const latest = entries[entries.length - 1];
       if (latest) list.push({ id: key, ...latest });
     }
-    list.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0) || a.id.localeCompare(b.id));
+    list.sort((a, b) => Number(!!b.creator) - Number(!!a.creator) || (a.joinedAt || 0) - (b.joinedAt || 0) || a.id.localeCompare(b.id));
     members = list;
     hostId = members[0]?.id || '';
     emit('presence', { members, hostId, isHost: hostId === myId, myId });
@@ -135,6 +190,7 @@
   }
 
   function leaveRoom() {
+    unlist();
     generation++;
     cancelJoin?.();
     cancelJoin = null;
@@ -166,6 +222,7 @@
   }
 
   window.addEventListener('pagehide', () => {
+    stopBrowsing();
     const sb = client;
     leaveRoom();
     sb?.realtime.disconnect();
@@ -205,6 +262,7 @@
   }
 
   window.battleNet = {
+    browse, stopBrowsing, advertise, unlist,
     getSavedConfig,
     saveConfig,
     joinRoom,

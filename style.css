@@ -105,3 +105,18 @@ dialog button:disabled{opacity:.4;cursor:default}
 #stage.scientist button:hover{background:#163454}
 #stage.scientist:after{font-size:14px;text-shadow:0 1px 4px #061526}
 #manual #try{border-color:var(--accent)}
+
+#book:has(#lobby:not([hidden])){width:min(560px,96vw);border-radius:16px;background:linear-gradient(135deg,#0b3656,#081527)}
+.visibility,.directory-head,.public-row{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.visibility{margin:16px 0 0;border:1px solid #36738a;border-radius:8px;padding:8px 12px 12px}
+.visibility legend,.directory-head strong{color:#85f8ff}
+.visibility label{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;cursor:pointer}
+.visibility input{margin:0}
+.lobby-join{flex-wrap:wrap}
+.lobby-join input{min-width:120px}
+#createRoom,.public-row button{background:#ffda70;color:#061526;border-color:#ffda70;font-weight:800}
+.directory-head{margin:22px 0 8px;border-top:1px solid #36738a;padding-top:14px}
+#refreshRooms,.public-row button{padding:8px 14px;border-radius:6px}
+#roomList{max-height:220px;overflow:auto;color:#b4d4e5;font-size:14px}
+.public-row{padding:10px 12px;background:#061526;border-radius:8px;margin-bottom:6px}
+.public-row span{overflow-wrap:anywhere;flex:1}

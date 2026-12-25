@@ -1167,14 +1167,36 @@
   };
   // 온라인 대전 로비 & Supabase Realtime 연동
   const net=window.battleNet;
-  let lobbyRequest=0;
+  let lobbyRequest=0, expectedHost='';
+  function refreshRooms(){
+    by('roomList').textContent='공개 방을 찾고 있어요…';
+    net.browse();
+  }
+  by('refreshRooms').onclick=refreshRooms;
+  net.on('rooms',rooms=>{
+    const list=by('roomList');
+    list.replaceChildren();
+    if(!rooms){list.textContent='목록 연결 실패 · 새로고침해 주세요.';return;}
+    if(!rooms.length){list.textContent='지금은 대기 중인 공개 방이 없어요.';return;}
+    for(const r of rooms){
+      const row=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
+      row.className='public-row';
+      label.textContent=r.name.slice(0,24)+' 님의 방 · '+(r.mode==='3v3'?'3 대 3':'1 대 1')+' · '+r.count+'/'+(r.mode==='3v3'?6:2);
+      button.type='button';button.textContent='입장';
+      button.onclick=()=>enterRoom(r.code,false,r);
+      row.append(label,button);list.append(row);
+    }
+  });
+  net.on('listingError',()=>{by('lobbyNotice').textContent='공개 목록 등록 실패 · 코드로 입장할 수 있어요.';});
   function clearRoom(message=''){
-    lobbyRequest++;
+    lobbyRequest++;expectedHost="";
+    net?.stopBrowsing();
     net?.leaveRoom();
     by('lobby-room').hidden=true;by('lobby-connect').hidden=false;
     by('roomCode').value='';by('roomLabel').textContent='';
     by('team0').replaceChildren();by('team1').replaceChildren();
     by('startMatch').disabled=true;by('lobbyNotice').textContent=message;
+    if(book.open&&!by('lobby').hidden)refreshRooms();
   }
   function interrupted(){
     if(onlineMode&&!ended)finish(null);
@@ -1186,7 +1208,7 @@
   function showLobby(){
     by('lobby').hidden=false;by('manual').hidden=true;by('options').hidden=true;
     if(net){const cfg=net.getSavedConfig();by('sbUrl').value=cfg.url;by('sbKey').value=cfg.anonKey;}
-    by('lobbyNotice').textContent='';book.showModal();
+    by('lobbyNotice').textContent='';book.showModal();refreshRooms();
   }
   by('online').onclick=showLobby;
   document.querySelectorAll('.mode-btn').forEach(btn=>btn.onclick=()=>{
@@ -1199,22 +1221,25 @@
     net.saveConfig(by('sbUrl').value,by('sbKey').value);
     by('lobbyNotice').textContent='Supabase 연결 정보를 저장했습니다.';
   };
-  async function enterRoom(code){
+  async function enterRoom(code,creator=false,listed=null){
     if(!net)return;
     const request=++lobbyRequest;
+    net.stopBrowsing();
+    expectedHost=listed?.host||'';
+    const isPublic=creator&&by('publicRoom').checked;
     by('lobbyNotice').textContent='방에 연결 중...';
     try{
-      const joined=await net.joinRoom(code,{name:displayName(),character:selectedCharacter,team:0});
+      const joined=await net.joinRoom(code,{name:displayName(),character:selectedCharacter,team:creator?0:listed?.nextTeam??1,creator,isPublic,mode:document.querySelector(".mode-btn.active").dataset.mode});
       if(!joined||request!==lobbyRequest)return;
       by('lobby-connect').hidden=true;by('lobby-room').hidden=false;
       by('roomLabel').textContent=net.state.roomCode;
       by('roomModeLabel').textContent=matchMode==='3v3'?'3 대 3':'1 대 1';
-      by('lobbyNotice').textContent='연결됨! 친구에게 방 코드를 공유하세요.';
+      if(!net.state.members.some(m=>m.id===net.state.myId))by('lobbyNotice').textContent='참가자 확인 중…';
     }catch(err){if(request===lobbyRequest)clearRoom(err.message||'연결 실패');}
   }
   by('createRoom').onclick=()=>{
     const code=by('roomCode').value.trim()||Math.random().toString(36).slice(2,7).toUpperCase();
-    by('roomCode').value=code;enterRoom(code);
+    by('roomCode').value=code;enterRoom(code,true);
   };
   by('joinRoom').onclick=()=>{
     const code=by('roomCode').value.trim();
@@ -1231,7 +1256,9 @@
   by('startMatch').onclick=()=>{
     if(!net||!net.state.isHost)return;
     const roster=net.state.members.map(m=>({id:m.id,name:m.name,character:m.character,team:m.team??0}));
+    net.unlist();
     net.sendGame({type:'start',mode:matchMode,roster});
+    net.updateProfile({playing:true});
     book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(roster);
   };
   if(net){
@@ -1241,6 +1268,19 @@
         if(!ended&&units.some(u=>!members.some(m=>m.id===u.id)))interrupted();
         return;
       }
+      if(!members.some(m=>m.id===myId))return;
+      const host=members[0];
+      if(!host?.creator||expectedHost&&expectedHost!==hostId)return clearRoom('방이 닫혔거나 존재하지 않아요.');
+      if(host.playing)return clearRoom('이미 대전이 시작된 방이에요.');
+      if(!isHost&&members.some(m=>m.id===myId&&m.creator))return clearRoom('이미 사용 중인 방 코드예요.');
+      expectedHost=hostId;
+      matchMode=host.mode==='3v3'?'3v3':'1v1';
+      const limit=matchMode==='3v3'?6:2;
+      if(members.findIndex(m=>m.id===myId)>=limit)return clearRoom('정원이 찼어요.');
+      const blue=members.filter(m=>m.team===0).length;
+      if(isHost&&host.isPublic)net.advertise({code:net.state.roomCode,host:myId,name:host.name,mode:matchMode,count:members.length,nextTeam:blue>members.length-blue?1:0});
+      by('roomModeLabel').textContent=matchMode==='3v3'?'3 대 3':'1 대 1';
+      by('lobbyNotice').textContent=(host.isPublic?'공개 방':'비공개 방')+' · '+members.length+'/'+limit+'명';
       const t0=by('team0'),t1=by('team1');t0.innerHTML='';t1.innerHTML='';
       for(const m of members){
         const li=document.createElement('li');
@@ -1250,7 +1290,7 @@
         li.append(memberName,heroLabel);
         (m.team===1?t1:t0).append(li);
       }
-      by('startMatch').disabled=!isHost;
+      by('startMatch').disabled=!isHost||!blue||blue===members.length||Math.max(blue,members.length-blue)>limit/2;
       by('startMatch').textContent=isHost?'대전 시작':'방장만 시작 가능';
     });
     net.on('move',p=>{
