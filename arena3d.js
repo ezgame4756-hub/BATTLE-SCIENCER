@@ -391,7 +391,7 @@ try {
       well.material.uniforms.remaining.value=field.life;
     }
     const allPunches=Array.isArray(punches)&&punches.length?punches:(punch?[punch]:[]);
-    for(const [i,p] of allPunches.entries()){const length=p.windup>0?13.6:13.6*Math.max(.001,Math.min(1,(.55-p.life)/.36));if(!beamPool[i]){beamPool[i]=new THREE.Mesh(punchGeo,punchMaterial.clone());zones.add(beamPool[i]);}const beam=beamPool[i];beam.visible=true;beam.position.set((p.x-480)*.02+p.dx*length/2,.35,(p.y-300)*.02+p.dy*length/2);beam.scale.set(2.4/.65,1,length);beam.rotation.y=Math.atan2(p.dx,p.dy);beam.material.opacity=p.windup>0?.12:.3;}
+    for(const [i,p] of allPunches.entries()){const length=p.windup>0?13.6:13.6*Math.max(.001,Math.min(1,(.55-p.life)/.36));if(!beamPool[i]){beamPool[i]=new THREE.Mesh(punchGeo,punchMaterial.clone());zones.add(beamPool[i]);}const beam=beamPool[i];beam.visible=true;beam.position.set((p.x-480)*.02+p.dx*length/2,.35,(p.y-300)*.02+p.dy*length/2);beam.scale.set(p.radius*.04/.65,1,length);beam.rotation.y=Math.atan2(p.dx,p.dy);beam.material.opacity=p.windup>0?.12:.3;}
     const charge=punch&&state.motion?(state.intro?Math.min(1,(1.15-state.intro)*3):punch.windup>0?0:Math.pow(punch.life/.55,3)):0;
     const kick=state.motion&&!onlineMode?Math.sin(Math.PI*(state.flash||0)/.62)**2:0;
     const focus=playerGroup.position.clone().multiplyScalar(charge*.76+kick*.13);
