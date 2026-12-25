@@ -294,12 +294,21 @@ window.createFinales=function(ctx){
           ellipse(0,0,240*(1-p)+20,175*(1-p)+14,h,2.5);
           flare(0,0,20+80*p,p>.75?h:c);
         }else{
-          const ft=t-1.2;
+          const ft=t-1.2,rise=sat(ft/.9);
           if(ft<.26){
             ctx.save();ctx.setTransform(1,0,0,1,0,0);
             ctx.fillStyle=`rgba(255,250,240,${1-ft/.26})`;ctx.fillRect(0,0,960,600);
             ctx.restore();
           }
+          // Mushroom cloud silhouette rising over ground zero
+          const cloudAlpha=sat((end-t)*1.8)*.88;
+          ctx.save();ctx.globalAlpha*=cloudAlpha;
+          const stemH=155*rise,capW=135*(.3+.7*rise),capH=68*(.35+.65*rise);
+          ctx.fillStyle='#2b1b18';ctx.beginPath();ctx.moveTo(-36,6);ctx.quadraticCurveTo(-18,-stemH*.5,-24,-stemH);ctx.lineTo(24,-stemH);ctx.quadraticCurveTo(18,-stemH*.5,36,6);ctx.closePath();ctx.fill();
+          ctx.fillStyle='#ff6a1a';ctx.beginPath();ctx.ellipse(0,-stemH,capW,capH,0,0,tau);ctx.fill();
+          ctx.fillStyle='#fff3dc';ctx.beginPath();ctx.ellipse(0,-stemH-8,capW*.72,capH*.55,0,0,tau);ctx.fill();
+          ellipse(0,-stemH*.45,capW*.9,capH*.26,'#fff7eb',3);
+          ctx.restore();
           impact(ft,h,265);impact(ft-.08,c,215);impact(ft-.16,'#181214',145);
         }
       }

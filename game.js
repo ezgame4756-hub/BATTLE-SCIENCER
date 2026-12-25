@@ -377,25 +377,26 @@
         if(k===2)effect(u,'periodic',aimAt(520),185,2,{tick:.5,damage:24,final:82});
         break;
       case 'heisenberg':
-        if(!k){effect(u,'wave',u,72,.32);travel(190);effect(u,'wave',u,72,.32);}
+        if(!k){effect(u,'afterimage',u,42,1.5);travel(190);effect(u,'wave',u,72,.32);}
         if(k===1)u.phase=1.8;
         if(k===2){
           const t=d.target&&dist(u,d.target)<320?d.target:null;
           if(t){
-            for(let j=0;j<3;j++){applyDamage(t,34,true);burst(t.x,t.y,'#b84dff');}
+            effect(u,'phantom',t,95,.7,{tick:.22,target:t});
             if(!grounded(u)){u.x=clamp(t.x-d.dx*52,17,W-17);u.y=clamp(t.y-d.dy*52,17,H-17);u.tx=u.x;u.ty=u.y;}
           }else{travel(180);shock(u,120,60);}
         }
         break;
       case 'pasteur':
         if(!k){
-          for(const ally of units)if(ally.team===u.team&&ally.hp>0&&dist(u,ally)<260){ally.immune=3.5;ally.stun=0;ally.slow=0;effect(u,'wave',ally,62,.35);}
+          for(const ally of units)if(ally.team===u.team&&ally.hp>0&&dist(u,ally)<260){ally.immune=3.5;ally.stun=0;ally.slow=0;effect(u,'wave',ally,62,.35);if(ally!==u)effect(u,'tether',ally,40,.5,{from:{x:u.x,y:u.y}});}
         }
         if(k===1)effect(u,'healzone',aimAt(180),145,3.5,{tick:.5,damage:18,heal:8});
         if(k===2){
           for(const ally of units)if(ally.team===u.team&&ally.hp>0){
             ally.hp=Math.min(ally.maxHp||100,ally.hp+32);ally.armor=Math.max(2.5,ally.armor||0);ally.immune=Math.max(2.5,ally.immune||0);ally.stun=0;ally.slow=0;
             hits.push({x:ally.x,y:ally.y,damage:'+32',big:true,t:0,color:'#34f5c5'});
+            if(ally!==u)effect(u,'tether',ally,40,.65,{from:{x:u.x,y:u.y}});
           }
         }
         break;
@@ -466,10 +467,19 @@
       if(pulse&&kind==='storm'){
         chain(u,u,f.r,23);if(u.coil)chain(u,u.coil,300,10);
       }
+      if(pulse&&kind==='phantom'&&f.target?.hp>0){
+        const ang=((f.count||1)-1)*Math.PI*2/3;
+        f.x=f.target.x;f.y=f.target.y;
+        applyDamage(f.target,34,true);
+        burst(f.target.x,f.target.y,'#b84dff');
+        effect(u,'claw',f.target,98,.22,{angle:ang});
+        sfx.play('slash:1.6',u.isPlayer?.65:.32);
+      }
       if(pulse&&kind==='healzone'){
         for(const ally of units)if(ally.team===u.team&&ally.hp>0&&dist(f,ally)<f.r){
           ally.hp=Math.min(ally.maxHp||100,ally.hp+f.heal);
           hits.push({x:ally.x,y:ally.y,damage:'+'+f.heal,big:false,t:0,color:'#34f5c5'});
+          if(ally!==u)effect(u,'tether',ally,40,.4,{from:{x:f.x,y:f.y}});
         }
       }
       if(f.pull||kind==='horizon'||(pulse&&f.damage)||(f.final&&f.life<=0)){
@@ -844,6 +854,7 @@
       for(const target of combatants()){
         if(target.team===b.team&&b.science==='pasteur'&&target!==b.owner&&target.hp>0&&target.hp<(target.maxHp||100)&&Math.hypot(b.x-target.x,b.y-target.y)<target.r+8){
           if(canResolveDamage()){target.hp=Math.min(target.maxHp||100,target.hp+20);hits.push({x:target.x,y:target.y,damage:'+20',big:false,t:0,color:'#34f5c5'});}
+          if(b.owner)effect(b.owner,'tether',target,40,.35,{from:{x:b.owner.x,y:b.owner.y}});
           b.life=0;break;
         }
         if(target.team===b.team||target.hp<=0)continue;
@@ -1019,38 +1030,78 @@
       g.addColorStop(0,'white');g.addColorStop(.26,c);g.addColorStop(1,c+'00');
       ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
     }
+    function collectStatuses(u){
+      const top=[],bottom=[];
+      if(u.stun>0)top.push({text:'기절 '+u.stun.toFixed(1),color:'#ffe04d',ratio:clamp(u.stun/1.2,0,1)});
+      if(u.lift>0)top.push({text:'공중',color:'#ff9b70',ratio:clamp(u.lift/.8,0,1)});
+      if(grounded(u))top.push({text:'구속',color:'#d8a6ff',ratio:1});
+      if(u.slow>0)top.push({text:'감속',color:'#a58bff',ratio:clamp(u.slow/2,0,1)});
+      if(u.marks>0)top.push({text:'☢ '+u.marks+'/10',color:'#a4ff6a',ratio:clamp(u.markTime/6,0,1)});
+      if(u.elem!=null)top.push({text:['화염','냉기','전격'][u.elem]+' '+u.elemTime.toFixed(1),color:['#ff6a2b','#4de6ff','#ffe24d'][u.elem],ratio:clamp(u.elemTime/6,0,1)});
+      if(u.unstable>0)top.push({text:'불안정 '+u.unstable+'/5',color:'#ff6a1a',ratio:clamp(u.unstableTime/6,0,1)});
+      if(u.buff>0)bottom.push({text:'상대성 '+u.buff.toFixed(1),color:'#ffe073',ratio:clamp(u.buff/config.buffDuration,0,1)});
+      if(u.frenzy>0)bottom.push({text:'진화 '+u.frenzy.toFixed(1),color:'#9def53',ratio:clamp(u.frenzy/6,0,1)});
+      if(u.armor>0)bottom.push({text:(u.character==='archimedes'?'부력 ':u.character==='pasteur'?'보호막 ':'등갑 ')+u.armor.toFixed(1),color:'#65faff',ratio:clamp(u.armor/2.5,0,1)});
+      if(u.quantum>0)bottom.push({text:'중첩 '+u.quantum.toFixed(1),color:'#ff83db',ratio:clamp(u.quantum/5,0,1)});
+      if(u.phase>0)bottom.push({text:'위상 '+u.phase.toFixed(1),color:'#b84dff',ratio:clamp(u.phase/1.8,0,1)});
+      if(u.immune>0)bottom.push({text:'면역 '+u.immune.toFixed(1),color:'#34f5c5',ratio:clamp(u.immune/3.5,0,1)});
+      if(u.fission>0)bottom.push({text:'핵분열 '+u.fission.toFixed(1),color:'#ff8a47',ratio:clamp(u.fission/4,0,1)});
+      if(u.character==='mendeleev')bottom.push({text:'원소:'+['화염','냉기','전격'][u.element||0],color:['#ff6a2b','#4de6ff','#ffe24d'][u.element||0],ratio:1});
+      return {top,bottom};
+    }
+    function drawBadgeRow(items,cx,cy,big=false){
+      if(!items.length)return;
+      ctx.save();
+      const font=big?'bold 12px Malgun Gothic, sans-serif':'bold 10px Malgun Gothic, sans-serif';
+      ctx.font=font;ctx.textAlign='center';ctx.textBaseline='middle';
+      const padX=big?9:6,h=big?23:17,gap=big?6:4;
+      const widths=items.map(it=>ctx.measureText(it.text).width+padX*2);
+      const total=widths.reduce((a,b)=>a+b,0)+gap*(items.length-1);
+      let x=cx-total/2;
+      for(let i=0;i<items.length;i++){
+        const it=items[i],w=widths[i],r=big?6:5;
+        ctx.fillStyle='rgba(7,17,30,.9)';
+        ctx.beginPath();ctx.roundRect(x,cy-h/2,w,h,r);ctx.fill();
+        if(it.ratio<1){
+          ctx.fillStyle=it.color;
+          ctx.fillRect(x+2,cy+h/2-3,(w-4)*it.ratio,2);
+        }
+        ctx.strokeStyle=it.color;ctx.lineWidth=1.4;
+        ctx.beginPath();ctx.roundRect(x,cy-h/2,w,h,r);ctx.stroke();
+        ctx.fillStyle='#f4fbff';
+        ctx.fillText(it.text,x+w/2,cy-.5);
+        x+=w+gap;
+      }
+      ctx.restore();
+    }
     for(const u of units){
-      if(u.hp<=0||!academy[u.character])continue;
-      const color=academy[u.character][3],pos=project(u,.7);
-      if(u.coil){
-        const {x,y}=project(u.coil,.15);
-        ctx.fillStyle='#10213a';ctx.fillRect(x-7,y-36,14,36);
-        for(let i=0;i<6;i++)arc(x,y-i*5,11,3,0,tau,'#ffac51',2);
-        glow(x,y-37,17,color);
+      if(u.hp<=0)continue;
+      const pos=project(u,.7),head=project(u,1.9);
+      if(academy[u.character]){
+        const color=academy[u.character][3];
+        if(u.coil){
+          const {x,y}=project(u.coil,.15);
+          ctx.fillStyle='#10213a';ctx.fillRect(x-7,y-36,14,36);
+          for(let i=0;i<6;i++)arc(x,y-i*5,11,3,0,tau,'#ffac51',2);
+          glow(x,y-37,17,color);
+        }
+        if(u.cat){const a=project(u.cat,.1);arc(a.x,a.y,24,13,0,tau,color,2);}
+        if(u.focus?.hp>0){
+          const a=project(u.focus,.92);
+          for(let i=0;i<4;i++)arc(a.x,a.y,33,33,i*1.57+.2,i*1.57+1.37,color,3);
+          drawBadgeRow([{text:'관측 '+u.scope.toFixed(1),color,ratio:clamp(u.scope/5,0,1)}],a.x,a.y+46,false);
+        }
+        if(u.frenzy||u.armor||u.quantum){
+          for(let j=0;j<3;j++)arc(pos.x,pos.y,44+j*5,30+j*6,elapsed*4+j*2,elapsed*4+j*2+2,color,2,j*.6);
+        }
       }
-      if(u.cat){const a=project(u.cat,.1);arc(a.x,a.y,24,13,0,tau,color,2);}
-      if(u.focus?.hp>0){
-        const a=project(u.focus,.92);
-        for(let i=0;i<4;i++)arc(a.x,a.y,33,33,i*1.57+.2,i*1.57+1.37,color,3);
-        label('관측 '+u.scope.toFixed(1),a.x,a.y+49,13,color);
-      }
-      if(u.frenzy||u.armor||u.quantum){
-        const end=u.armor||u.quantum||u.frenzy;
-        for(let j=0;j<3;j++)arc(pos.x,pos.y,44+j*5,30+j*6,elapsed*4+j*2,elapsed*4+j*2+2,color,2,j*.6);
-        label((u.armor?(u.character==='archimedes'?'부력 ':'등갑 ' ):u.frenzy?'진화 ':'중첩 ')+end.toFixed(1),pos.x,pos.y+48,13,color);
-      }
-      if(u.character==='mendeleev'&&u.hp>0){
-        const el=u.element||0;
-        label(['화염','냉기','전격'][el],pos.x,pos.y+48,13,['#ff6a2b','#4de6ff','#ffe24d'][el]);
-      }
-      if(u.elem!=null&&u.hp>0){
-        label(['화염','냉기','전격'][u.elem]+' '+u.elemTime.toFixed(1),pos.x,pos.y-34,12,['#ff6a2b','#4de6ff','#ffe24d'][u.elem]);
-      }
-      if(u.unstable>0&&u.hp>0){
-        label('☢불안정 '+u.unstable+'/5',pos.x,pos.y-46,12,'#ff6a1a');
-      }
-      if(u.phase>0&&u.hp>0)label('위상 회피 '+u.phase.toFixed(1),pos.x,pos.y+48,12,'#b84dff');
-      if(u.immune>0&&u.hp>0)label('면역 '+u.immune.toFixed(1),pos.x,pos.y+60,12,'#34f5c5');
+      const {top,bottom}=collectStatuses(u);
+      drawBadgeRow(top,head.x,head.y-30,false);
+      drawBadgeRow(bottom,pos.x,pos.y+40,false);
+    }
+    if(player&&player.hp>0){
+      const mine=collectStatuses(player);
+      drawBadgeRow([...mine.top,...mine.bottom],W/2,566,true);
     }
     for(const f of scienceFX){
       const p=project(f,.15),r=project({...f,x:f.x+f.r},.15).x-p.x;
@@ -1064,6 +1115,25 @@
         arc(0,0,r,r,-1.37,end,c,10);
         arc(0,0,r*.91,r*.91,-1.37,end,'#fffbe4',3);
         glow(r*Math.cos(end),r*Math.sin(end),22,c);
+      }else if(f.kind==='afterimage'){
+        ctx.globalAlpha*=1-age;
+        ctx.fillStyle='#b84dff55';ctx.strokeStyle='#e2b3ff';ctx.lineWidth=2;
+        ctx.beginPath();ctx.ellipse(0,-20,16,32,0,0,tau);ctx.fill();ctx.stroke();
+        ctx.beginPath();ctx.arc(0,-58,12,0,tau);ctx.fill();ctx.stroke();
+      }else if(f.kind==='phantom'){
+        ctx.scale(1,.77);
+        for(let j=0;j<3;j++){
+          const a=j*tau/3+age*tau;
+          ctx.fillStyle='#b84dff88';
+          ctx.beginPath();ctx.arc(Math.cos(a)*r*.65,Math.sin(a)*r*.65,12,0,tau);ctx.fill();
+        }
+      }else if(f.kind==='tether'){
+        const src=project(f.from,.7),dst=project(f,.7);
+        ctx.globalAlpha*=1-age;
+        ctx.strokeStyle='#34f5c5';ctx.lineWidth=7*(1-age)+1;
+        ctx.beginPath();ctx.moveTo(src.x-p.x,src.y-p.y);ctx.lineTo(dst.x-p.x,dst.y-p.y);ctx.stroke();
+        ctx.strokeStyle='#f0fffb';ctx.lineWidth=2.5*(1-age)+.5;
+        ctx.stroke();
       }else if(f.kind==='healzone'){
         ctx.scale(1,.77);
         arc(0,0,r,r,0,tau,'#34f5c5',3);
@@ -1174,7 +1244,6 @@
     }
     if(!window.battle3D?.ready){
       for(const gas of gases){ctx.save();ctx.fillStyle='rgba(112,235,90,.32)';ctx.strokeStyle='#c6ff97';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(gas.x,gas.y);for(const v of gas.polygon)ctx.lineTo(v.x,v.y);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
-      if(enemy.marks)label('☢ '+enemy.marks+'/10',enemy.x,enemy.y-65,16,'#a4ff6a');
     }
     // Gas billows stay inside the same footprint used by damage checks.
     for(const gas of gases){
@@ -1364,7 +1433,7 @@
           ctx.textAlign='center';ctx.font='bold 13px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#071526';
           ctx.strokeText('피해 감소 80%',pos.x,pos.y-39);ctx.fillStyle='#81fff5';ctx.fillText('피해 감소 80%',pos.x,pos.y-39);
         }
-        ctx.textAlign='center';ctx.font='bold 12px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#10232b';ctx.strokeText(label,pos.x,pos.y-10);ctx.fillStyle='#fff';ctx.fillText(label,pos.x,pos.y-10);ctx.fillStyle='#152d37';ctx.fillRect(pos.x-27,pos.y-4,54,6);ctx.fillStyle=color;ctx.fillRect(pos.x-26,pos.y-3,52*Math.max(0,unit.hp)/max,4);if(unit.marks){ctx.fillStyle='#a4ff6a';ctx.font='bold 14px sans-serif';ctx.fillText('☢ '+unit.marks+'/10',pos.x,pos.y-24);}ctx.textAlign='left';
+        ctx.textAlign='center';ctx.font='bold 12px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#10232b';ctx.strokeText(label,pos.x,pos.y-10);ctx.fillStyle='#fff';ctx.fillText(label,pos.x,pos.y-10);ctx.fillStyle='#152d37';ctx.fillRect(pos.x-27,pos.y-4,54,6);ctx.fillStyle=color;ctx.fillRect(pos.x-26,pos.y-3,52*Math.max(0,unit.hp)/max,4);ctx.textAlign='left';
       }
       ctx.restore();
     }
