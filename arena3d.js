@@ -7,7 +7,7 @@ try {
   const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
   renderer.setSize(960,600,false); renderer.setPixelRatio(1);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
   const scene=new THREE.Scene(); scene.background=new THREE.Color('#8bc6dc');
   scene.fog=new THREE.Fog('#9cd0df',28,70);
   const camera=new THREE.OrthographicCamera(-11.8,11.8,7.375,-7.375,.1,100);
@@ -38,36 +38,76 @@ try {
   const selection=new THREE.Mesh(new THREE.RingGeometry(.40,.46,48),new THREE.MeshBasicMaterial({color:'#68f5ff',side:THREE.DoubleSide}));selection.rotation.x=-Math.PI/2;selection.position.y=.105;playerGroup.add(selection);
   const fallback=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.75,4,8),aqua);fallback.position.y=.65;playerGroup.add(fallback);
   const bones={};let model=null,einstein=null,mixer=null,clips={},einsteinAnimations=[],current=null,previousElapsed=0;
-  const previewModels={};
+  const previewModels={},extras=new Map();
   function addPreview(name,gltf){
     const actor=clone(gltf.scene);actor.visible=true;actor.scale.setScalar(1);
     const idle=new THREE.AnimationMixer(actor);const clip=gltf.animations.find(a=>a.name==='Idle');if(clip)idle.clipAction(clip).play();
     previewModels[name]={actor,idle};
   }
-  new GLTFLoader().load('./assets/models/einstein-slim.glb',gltf=>{model=gltf.scene;einstein=model;einsteinAnimations=gltf.animations;addPreview('einstein',gltf);
+  const failed=new Set();
+  const loader=new GLTFLoader();
+  function loadModel(id){
+    if(typeof OFFLINE_GLBS==='undefined')return loader.loadAsync('./assets/models/'+id+'.glb');
+    const buffer=Uint8Array.from(atob(OFFLINE_GLBS[id]),c=>c.charCodeAt(0)).buffer;
+    return loader.parseAsync(buffer,'');
+  }
+  function onFailure(id,error){
+    failed.add(id);
+    console.warn('3D model load failed:',id,error);
+  }
+  function startPreview(){
     const portrait=document.getElementById('portrait');
     const preview=new THREE.Scene(),eye=new THREE.OrthographicCamera(-1.35,1.35,1.54,-1.54,.1,30);
     eye.position.set(0,1.75,6);eye.lookAt(0,1.27,0);
     const light=new THREE.DirectionalLight(0xffecd4,2.5);light.position.set(3,5,4);
     preview.add(light,new THREE.HemisphereLight(0xe4ffff,0x9daadd,2));
-    const output=portrait.getContext('2d');
+    const status=document.getElementById('model-status');
+    const output=new THREE.WebGLRenderer({canvas:portrait,alpha:true,antialias:true});
+    output.setClearColor(0,0);
+
     function pose(t){
       requestAnimationFrame(pose);
       if(!document.getElementById('book').open||document.getElementById('manual').hidden||document.getElementById('hero').hidden)return;
-      const name=window.battle3D?.previewEinstein===false?'curie':'einstein';
-      const entry=previewModels[name];if(!entry)return;
+      const name=document.getElementById('stage').dataset.character||'einstein';
+      const entry=previewModels[name];
+      if(!entry){
+        status.textContent=failed.has(name)?'모델을 불러오지 못했어요. 새로고침해 주세요.':'3D 모델 불러오는 중…';
+        return;
+      }
       const {actor,idle}=entry;
       for(const item of Object.values(previewModels))if(item.actor.parent===preview&&item.actor!==actor)preview.remove(item.actor);
       if(actor.parent!==preview)preview.add(actor);
       actor.rotation.y=.27*Math.sin(t*.00095);idle.setTime(t*.001);
-      renderer.setClearColor(0,0);renderer.render(preview,eye);
-      output.clearRect(0,0,420,480);output.drawImage(renderer.domElement,0,0,420,480);
-      portrait.hidden=false;portrait.previousElementSibling.hidden=true;
+      if(extras.has(name))animateParts(actor,{character:name,preview:true},t*.001);
+      if(name==='turing'){
+        animateParts(actor.children[0],{},t*.001);
+        animateParts(actor.children[1],{},t*.001,true);
+      }
+      output.render(preview,eye);
+      portrait.hidden=false;
+      status.hidden=true;
     }
     requestAnimationFrame(pose);
-    model.scale.setScalar(.82);model.traverse(o=>{if(o.isBone)bones[o.name.replace(".","")]=o;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});playerGroup.add(model);fallback.visible=false;mixer=new THREE.AnimationMixer(model);for(const clip of gltf.animations)clips[clip.name]=mixer.clipAction(clip);if(window.battle3D?.character==='curie'&&curie)window.battle3D.selectCharacter('curie');},undefined,error=>console.warn('3D model load failed:',error));
+  }
+  startPreview();
   let curie=null,curieAnimations=[];
-  new GLTFLoader().load('./assets/models/marie-curie-prototype.glb',g=>{addPreview('curie',g);curie=g.scene;curieAnimations=g.animations;curie.scale.setScalar(.82);curie.visible=false;curie.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});playerGroup.add(curie);if(window.battle3D?.character==='curie')window.battle3D.selectCharacter('curie');});
+  function registerModel(id,gltf){
+    addPreview(id,gltf);
+    const actor=gltf.scene;
+    actor.scale.setScalar(.82);
+    actor.visible=false;
+    actor.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
+    playerGroup.add(actor);
+    if(id==='einstein'){einstein=actor;einsteinAnimations=gltf.animations;}
+    else if(id==='curie'){curie=actor;curieAnimations=gltf.animations;}
+    else extras.set(id,actor);
+    if(window.battle3D.character===id)window.battle3D.selectCharacter(id);
+  }
+  loadModel('einstein-slim').then(g=>registerModel('einstein',g)).catch(e=>onFailure('einstein',e));
+  loadModel('marie-curie-prototype').then(g=>registerModel('curie',g)).catch(e=>onFailure('curie',e));
+  for(const id of Object.keys(window.academy)){
+    loadModel(id).then(g=>registerModel(id,g)).catch(e=>onFailure(id,e));
+  }
   const enemyGroup=new THREE.Group();scene.add(enemyGroup);
   function enemyPart(geom,material,x,y,z){const mesh=new THREE.Mesh(geom,material);mesh.position.set(x,y,z);mesh.castShadow=true;enemyGroup.add(mesh);return mesh;}
   const red=mat('#b04b54'),cream=mat('#f0b492'),enemyDark=mat('#3b343d');
@@ -131,15 +171,107 @@ try {
   const punchGeo=new THREE.BoxGeometry(.65,.20,1),punchMaterial=new THREE.MeshBasicMaterial({color:'#a650ff',transparent:true,opacity:.75});
   function clear(group){while(group.children.length)group.remove(group.children[0]);}
   function setPosition(object,u){object.position.set((u.x-480)*.02,0,(u.y-300)*.02);}
+  let turing,golem;
+  const joints=new WeakMap();
+  function animateParts(actor,u,t,robot=false){
+    if(!joints.has(actor)){
+      const map={};actor.traverse(o=>{if(!o.isMesh)map[o.name]=o;});joints.set(actor,map);
+    }
+    const parts=joints.get(actor),stride=Math.sin(u.walk||0)*(robot?.24:.51);
+    const cast=u.preview?.14*(1+Math.sin(t*2)):Math.sin(Math.PI*THREE.MathUtils.clamp((t-(u.castAt??-2))/.38,0,1));
+    const hit=Math.sin(Math.PI*THREE.MathUtils.clamp((t-(u.hitAt??-2))/.22,0,1));
+    const punch=Math.sin(Math.PI*THREE.MathUtils.clamp((t-(u.attackAt??-2))/.33,0,1));
+    if(robot){
+      parts.Scanner.rotation.y=.16*Math.sin(t*2);
+      parts.Chassis.rotation.x=.035*Math.sin(t*3)+punch*.22-hit*.26;
+      for(const i of [-1,1]){
+        parts['Servo_hip'+i].rotation.x=i*stride;
+        parts['Servo_shoulder'+i].rotation.x=-i*stride-punch*1.24-(u.dash>0?.95:0);
+      }
+    }else{
+      parts.Jacket.rotation.x=.04*Math.sin(t*3)-hit*.34;
+      parts.Head.rotation.y=.12*Math.sin(t*1.8);
+      parts['Shoulder-1'].rotation.x=-.12*Math.sin(t*3)-cast*.77;
+      parts.Shoulder1.rotation.x=-stride-cast*1.35;
+      const walking=Math.hypot(u.vx||0,u.vy||0)>10?stride:0;
+      parts.Hip1.rotation.x=walking;parts['Hip-1'].rotation.x=-walking;
+      if(parts.Orbit){parts.Orbit.rotation.y=t*2;parts.Orbit.rotation.x=t*.9;}
+      if(parts.Cat){parts.Cat.rotation.y=.4*Math.sin(t*2);parts.Cat.visible=!u.cat;}
+      if(parts.Wheel1){
+        parts['Shoulder-1'].rotation.x=-cast*.55;parts.Shoulder1.rotation.x=-cast*.31;
+        for(const side of [-1,1])parts['Wheel'+side].rotation.x=(u.walk||0)*.8;
+      }else parts.Shoulder1.rotation.x=-walking-cast*(u.skill===3?2.35:1.35);
+      if(parts.ShellArmor){
+        parts.ShellArmor.visible=u.armor>0;
+        for(const side of [-1,1]){
+          const wing=parts['Wing'+side],paw=parts['Paw'+side];
+          paw.scale.setScalar(u.frenzy?1.18:u.preview?.96:.001+cast);
+          wing.visible=!!(u.frenzy||u.flight);
+          wing.rotation.z=side*(.23+.37*Math.sin(t*12));
+        }
+      }
+      if(u.character==='galileo')parts['Shoulder-1'].rotation.x=-.14-Math.min(.65,cast);
+    }
+  }
+  Promise.all(['alan-turing','turing-golem'].map(loadModel)).then(([a,b])=>{
+    turing=a.scene;golem=b.scene;
+    for(const src of [turing,golem])src.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
+    const duo=new THREE.Group(),human=clone(turing),robot=clone(golem);
+    human.scale.setScalar(.85);human.position.set(-.36,.05,.55);
+    robot.scale.setScalar(.77);robot.position.set(.12,.13,-.37);
+    duo.add(human,robot);previewModels.turing={actor:duo,idle:new THREE.AnimationMixer(duo)};
+    turing.visible=false;turing.scale.setScalar(.82);playerGroup.add(turing);
+    if(window.battle3D.character==='turing')window.battle3D.selectCharacter('turing');
+  }).catch(e=>onFailure('turing',e));
+  const robots=new Map();
+  function drawRobots(units,time,dt){
+    if(!golem)return;
+    for(const entry of robots.values())entry.visible=false;
+    for(const u of units){
+      const g=u.golem;if(!g?.hp||!u.hp)continue;
+      if(!robots.has(u.id)){
+        const robot=clone(golem);
+        const halo=new THREE.Mesh(new THREE.RingGeometry(.66,.72,48),new THREE.MeshBasicMaterial({color:0xff47be,side:THREE.DoubleSide}));
+        halo.rotation.x=-Math.PI/2;halo.position.y=.12;robot.add(halo);
+        scene.add(robot);robots.set(u.id,robot);
+      }
+      const actor=robots.get(u.id);actor.visible=true;setPosition(actor,g);
+      const yaw=Math.atan2(g.dx,g.dy)-actor.rotation.y;
+      actor.rotation.y+=Math.atan2(Math.sin(yaw),Math.cos(yaw))*(1-Math.exp(-20*dt));
+      actor.scale.setScalar((g.awake?.95:.72)*THREE.MathUtils.clamp((time-g.born)*4,.02,1));
+      animateParts(actor,g,time,true);
+    }
+    for(const [id,actor] of robots)if(!units.some(u=>u.id===id)){
+      scene.remove(actor);robots.delete(id);
+      const halo=actor.children.at(-1);halo.geometry.dispose();halo.material.dispose();
+    }
+  }
+  const companions=new Map();
+  function drawCompanions(units,time){
+    for(const actor of companions.values())actor.visible=false;
+    for(const u of units){
+      if(!u.cat||!u.hp||!extras.has('schrodinger'))continue;
+      if(!companions.has(u.id)){
+        const cat=clone(extras.get('schrodinger').getObjectByName('Cat'));
+        cat.scale.setScalar(2.2);scene.add(cat);companions.set(u.id,cat);
+      }
+      const cat=companions.get(u.id);
+      cat.visible=true;setPosition(cat,u.cat);cat.position.y=.32+.09*Math.sin(time*5);
+      cat.rotation.y=Math.atan2(u.dx,u.dy);
+    }
+    for(const [id,cat] of companions)if(!units.some(u=>u.id===id)){
+      scene.remove(cat);companions.delete(id);
+    }
+  }
   function switchClip(name){if(!mixer||!clips[name]||current===name)return;const next=clips[name];if(current)clips[current].fadeOut(.12);next.reset().fadeIn(.12).play();current=name;}
   const remoteActors=new Map(),remoteGroup=new THREE.Group();scene.add(remoteGroup);
   function getRemoteActor(u){
-    const char=u.character==='curie'?'curie':'einstein';
+    const char=window.academy[u.character]?u.character:u.character==='turing'?'turing':u.character==='curie'?'curie':'einstein';
     let entry=remoteActors.get(u.id);
     if(entry&&entry.char===char)return entry;
     if(entry){remoteGroup.remove(entry.group);remoteActors.delete(u.id);}
-    const src=char==='curie'?curie:einstein;
-    const srcAnims=char==='curie'?curieAnimations:einsteinAnimations;
+    const src=window.academy[char]?extras.get(char):char==='turing'?turing:char==='curie'?curie:einstein;
+    const srcAnims=window.academy[char]||char==='turing'?[]:char==='curie'?curieAnimations:einsteinAnimations;
     if(!src)return null;
     const group=new THREE.Group(),actor=clone(src);
     actor.visible=true;actor.scale.setScalar(.82);
@@ -153,14 +285,18 @@ try {
     remoteActors.set(u.id,entry);
     return entry;
   }
-  window.battle3D={canvas:renderer.domElement,ready:true,character:'einstein',previewEinstein:true,selectCharacter(name){
-    this.character=name;const next=name==='curie'?curie:einstein;
+  window.battle3D={canvas:renderer.domElement,ready:true,character:'einstein',selectCharacter(name){
+    this.character=name;const next=window.academy[name]?extras.get(name):name==='turing'?turing:name==='curie'?curie:einstein;
+    if(model)model.visible=false;
+    fallback.visible=!next;
     if(!next)return;
-    if(model)model.visible=false;next.visible=true;model=next;current=null;clips={};for(const key of Object.keys(bones))delete bones[key];model.traverse(o=>{if(o.isBone)bones[o.name.replace('.','')]=o});mixer=new THREE.AnimationMixer(model);
-    const animations=name==='curie'?curieAnimations:einsteinAnimations;for(const clip of animations)clips[clip.name]=mixer.clipAction(clip);
+    next.visible=true;model=next;current=null;clips={};for(const key of Object.keys(bones))delete bones[key];model.traverse(o=>{if(o.isBone)bones[o.name.replace('.','')]=o});mixer=new THREE.AnimationMixer(model);
+    const animations=window.academy[name]||name==='turing'?[]:name==='curie'?curieAnimations:einsteinAnimations;for(const clip of animations)clips[clip.name]=mixer.clipAction(clip);
   },setTarget(target){targetRing.visible=Boolean(target);},project(u){const v=new THREE.Vector3((u.x-480)*.02,u.height??1.9,(u.y-300)*.02).project(camera);return {x:(v.x+1)*480,y:(1-v.y)*300};},render(state){
     const {player,enemy,units,bullets,fields,gases,punch,punches,elapsed,onlineMode}=state;
     const dt=THREE.MathUtils.clamp(elapsed-previousElapsed,0,.05);
+    drawRobots(units,elapsed,dt);drawCompanions(units,elapsed);
+    if(model&&(model===turing||extras.get(player.character)===model))animateParts(model,player,elapsed);
     setPosition(playerGroup,player);playerGroup.visible=player.hp>0;
     enemyGroup.visible=!onlineMode&&enemy.hp>0;
     if(!onlineMode)setPosition(enemyGroup,enemy);
@@ -178,7 +314,7 @@ try {
         const rMoving=Math.hypot(u.vx,u.vy)>22;
         const nextClip=u.animation==='punch'?'Punch':u.animation==='photon'?'Photon':rMoving?'Run':'Idle';
         if(ra.current!==nextClip&&ra.clips[nextClip]){if(ra.current&&ra.clips[ra.current])ra.clips[ra.current].fadeOut(.12);ra.clips[nextClip].reset().fadeIn(.12).play();ra.current=nextClip;}
-        ra.mixer.update(dt);
+        ra.mixer.update(dt);if(u.character==='turing'||extras.has(u.character))animateParts(ra.actor,u,elapsed);
       }
     }
     for(const [id,ra] of remoteActors.entries())if(!activeIds.has(id))ra.group.visible=false;
@@ -219,7 +355,7 @@ try {
         part.rotation.x=-recoil*.35;
       }
     }previousElapsed=elapsed;
-    clear(shots);for(const b of bullets){const shot=new THREE.Mesh(shotGeo,b.hostile?shotRed:b.curie?curieShot:shotBlue);shot.position.set((b.x-480)*.02,.55,(b.y-300)*.02);shots.add(shot);}
+    clear(shots);for(const b of bullets){if(b.card||b.science)continue;const shot=new THREE.Mesh(shotGeo,b.hostile?shotRed:b.curie?curieShot:shotBlue);shot.position.set((b.x-480)*.02,.55,(b.y-300)*.02);shots.add(shot);}
     for(let i=0;i<gases.length;i++){
       let part=gasPool[i];if(!part){part=new THREE.Group();part.add(new THREE.Mesh(new THREE.BufferGeometry(),gasMat),new THREE.Mesh(new THREE.BufferGeometry(),gasEdgeMat));gasPool.push(part);gasGroup.add(part);}
       const g=gases[i];part.visible=true;
@@ -245,11 +381,12 @@ try {
     const allPunches=Array.isArray(punches)&&punches.length?punches:(punch?[punch]:[]);
     for(const p of allPunches){const length=p.windup>0?13.6:13.6*Math.max(.001,Math.min(1,(.55-p.life)/.36));const beam=new THREE.Mesh(punchGeo,punchMaterial);beam.position.set((p.x-480)*.02+p.dx*length/2,.35,(p.y-300)*.02+p.dy*length/2);beam.scale.set(2.4/.65,1,length);beam.rotation.y=Math.atan2(p.dx,p.dy);punchMaterial.opacity=p.windup>0?.12:.3;zones.add(beam);}
     const charge=punch&&state.motion?(state.intro?Math.min(1,(1.15-state.intro)*3):punch.windup>0?0:Math.pow(punch.life/.55,3)):0;
-    const focus=playerGroup.position.clone().multiplyScalar(charge*.76);
+    const kick=state.motion&&!onlineMode?Math.sin(Math.PI*(state.flash||0)/.62)**2:0;
+    const focus=playerGroup.position.clone().multiplyScalar(charge*.76+kick*.13);
     camera.position.set(focus.x+charge*2,16-charge*6,focus.z+13);
     camera.lookAt(focus.x,charge*.85,focus.z);
-    camera.zoom=1+charge*.94;
+    camera.zoom=1+charge*.94+kick*.13;
     camera.updateProjectionMatrix();
     renderer.render(scene,camera);
   }};
-} catch(error) {console.warn('3D view unavailable; using 2D fallback.',error);}
+} catch(error) {document.getElementById('model-status').textContent='WebGL 3D를 시작할 수 없어요. 브라우저 하드웨어 가속을 확인해 주세요.';console.warn('3D view unavailable; using 2D fallback.',error);}

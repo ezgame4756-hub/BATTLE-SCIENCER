@@ -88,3 +88,20 @@ dialog button:disabled{opacity:.4;cursor:default}
 #lobbyNotice{display:block;color:#ffda70;margin-top:10px;font-size:13px}
 .game-top #controls{display:inline;color:white}
 @media(max-width:780px){.roster{grid-template-columns:1fr}#stage{min-height:0;width:100%;max-height:360px}#book{padding:16px}}
+.title-screen[data-character="turing"] .title-art{background-image:linear-gradient(90deg,#0f0a21 0%,#150927d9 30%,transparent 68%),url('assets/turing-cutin.png')}
+.title-screen[data-character="curie"] .title-art{background-image:linear-gradient(90deg,#061c20 0%,#061c20de 30%,transparent 68%),url('assets/marie-curie-cutin.png')}
+#hero #model-status{display:grid;place-items:center;text-align:center;color:#fff;font-weight:700}
+#hero #portrait{aspect-ratio:7/8;touch-action:pan-y}
+#stage.scientist{background:radial-gradient(ellipse at 50% 82%,var(--accent),color-mix(in srgb,var(--accent) 38%,#0b1434) 45%,#08162e 89%);border-color:var(--accent)}
+#stage.scientist:before{border-color:var(--accent);background:#0b1738;box-shadow:0 7px #050d20,0 0 32px var(--accent)}
+#stage.scientist button{top:81%;background:#071329de;word-break:keep-all}
+#stage.scientist:after{content:attr(data-number);position:absolute;left:5%;top:5%;font:700 13px monospace;letter-spacing:2px;color:var(--accent)}
+#details p{word-break:keep-all}
+
+#manual #category,#manual #details b{color:var(--accent)}
+#manual #details p{border-left-color:var(--accent);background:linear-gradient(105deg,color-mix(in srgb,var(--accent) 8%,#07162a),#06152699)}
+#heroName:after{content:attr(data-en);display:block;font:700 11px monospace;letter-spacing:.19em;margin-top:6px;color:#c8dfeb}
+#stage.scientist button{border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);transition:background .15s}
+#stage.scientist button:hover{background:#163454}
+#stage.scientist:after{font-size:14px;text-shadow:0 1px 4px #061526}
+#manual #try{border-color:var(--accent)}

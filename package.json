@@ -1,5 +1,11 @@
 {
   "dependencies": {
     "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "scripts": {
+    "offline": "node tools/build-offline.mjs"
   }
 }
