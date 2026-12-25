@@ -150,7 +150,7 @@ window.createSkillEffects = function(ctx) {
           }break;
         case 'archimedes':
           if(k===1){
-            for(let i=0;i<4;i++)ring(0,-i*15*s,36+i*3,12,i%2?color:'#5fffea',3);
+            for(let i=0;i<4;i++)ring(0,-i*15*s,36+i*3,12,i%2?color:'#ffe2ae',3);
           }else{
             poly(0,-9,24,3,-Math.PI/2,color,4);
             path([[-r,-20+r*.34],[r,-20-r*.34]],color,6);

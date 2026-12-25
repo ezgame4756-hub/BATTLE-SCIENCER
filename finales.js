@@ -4,7 +4,7 @@ window.createFinales=function(ctx){
   const palettes={
     einstein:['#b34cff','#ff9efa'],curie:['#9cff32','#f2ff99'],turing:['#ff309a','#ffcb67'],
     bohr:['#35dfff','#ffcc4b'],newton:['#ff721d','#ffe782'],darwin:['#96ff42','#ff9334'],
-    hawking:['#9b50ff','#ff993d'],tesla:['#16eaff','#b9fcff'],schrodinger:['#ff54cb','#7d58ff'],archimedes:['#ffcf55','#59ffef'],galileo:['#ffbf26','#fff1a6']
+    hawking:['#9b50ff','#ff993d'],tesla:['#16eaff','#b9fcff'],schrodinger:['#ff54cb','#7d58ff'],archimedes:[window.academy.archimedes[3],'#ffe2ae'],galileo:['#ffbf26','#fff1a6']
   };
   const durations={einstein:.82,curie:1.95,turing:6.55,bohr:3.4,newton:1.52,darwin:6,
     hawking:3.7,tesla:3.35,schrodinger:5,archimedes:1.45,galileo:2.46};

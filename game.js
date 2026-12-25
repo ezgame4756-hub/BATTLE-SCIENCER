@@ -971,7 +971,7 @@
             const a=i*.106,l=r*i/48;
             ctx.lineTo(l*Math.cos(a),l*Math.sin(a));
           }
-          ctx.strokeStyle=j===0?c:'#5fffea';ctx.lineWidth=3;ctx.stroke();
+          ctx.strokeStyle=j===0?'#ffe2ae':c;ctx.lineWidth=3;ctx.stroke();
           glow(r*Math.cos(5.088),r*Math.sin(5.088),14,c);
         }
       }else if(f.kind==='orbit'){

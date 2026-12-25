@@ -47,7 +47,7 @@ try {
   const failed=new Set();
   const loader=new GLTFLoader();
   function loadModel(id){
-    if(typeof OFFLINE_GLBS==='undefined')return loader.loadAsync('./assets/models/'+id+'.glb');
+    if(typeof OFFLINE_GLBS==='undefined')return loader.loadAsync('./assets/models/'+id+'.glb'+(id==='archimedes'?'?v=22':''));
     const buffer=Uint8Array.from(atob(OFFLINE_GLBS[id]),c=>c.charCodeAt(0)).buffer;
     return loader.parseAsync(buffer,'');
   }
