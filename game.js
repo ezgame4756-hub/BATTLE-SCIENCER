@@ -494,6 +494,12 @@
   });
   window.addEventListener('keyup',e=>keys.delete(base[layout.indexOf(e.code)]));window.addEventListener('blur',()=>keys.clear());
   document.querySelector('#restart').onclick=()=>onlineMode?by('home').click():reset();
+  ui.overlay.onkeydown=e=>{
+    if(e.key==='Tab'){
+      e.preventDefault();
+      (document.activeElement===by('again')&&!by('resultHome').hidden?by('resultHome'):by('again')).focus();
+    }
+  };
   document.querySelector('#resultHome').onclick=()=>by('home').click();
   document.querySelector('#again').onclick=()=>{
     if(!onlineMode)return reset();
@@ -503,28 +509,57 @@
     book.showModal();renderRoom(net.state);
   };
   function burst(x,y,color){for(let i=0;i<9;i++){const a=Math.random()*Math.PI*2,s=25+Math.random()*90;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.35,color});}}
+  function showResult(win,watch,keep){
+    const outcome=win==null?'stop':watch?(win===(player.team===0)?'blue':'red'):win?'win':'loss';
+    const text={
+      win:['승리','VICTORY'],loss:['패배','DEFEAT'],stop:[watch?'관전 종료':'대전 중단','MATCH ENDED'],
+      blue:['블루 팀 승리','BLUE TEAM'],red:['레드 팀 승리','RED TEAM']
+    }[outcome];
+    const hero=watch&&win!=null?units.find(u=>u.team===(win?player.team:1-player.team)&&u.hp>0)||player:player;
+    const id=hero.character;
+    const image=id==='curie'?curieArt:id==='turing'?turingArt:academy[id]?loadCutin(id):art;
+    const seconds=Math.floor(elapsed);
+    const clock=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+    const mode=watch?'관전':onlineMode?(player.team===0?'블루 팀':'레드 팀'):'훈련';
+    const overlay=ui.overlay;
+    overlay.dataset.outcome=outcome;
+    overlay.style.setProperty('--focus',({einstein:87,tesla:98,hawking:94,schrodinger:95,galileo:94,bohr:86,curie:72,darwin:79,turing:86,newton:84})[id]+'%');
+
+    overlay.style.setProperty('--portrait','url("'+image.src+'")');
+    const animate=motionOn.checked&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    overlay.classList.toggle('still',!animate);
+    by('resultEnglish').textContent=text[1];
+    ui.result.textContent=text[0];
+    by('resultMeta').textContent=[mode,heroNames[id],clock].join('   /   ');
+    ui['result-detail'].textContent=win==null?'참가자가 나갔거나 연결이 끊겼어요.':
+      watch?'관전이 끝났어요.':!onlineMode?(win?'훈련 상대를 쓰러뜨렸어요.':'훈련 상대에게 쓰러졌어요.'):
+      !keep?'방이 닫혔어요.':'같은 방에서 다시 레디를 눌러 재대결할 수 있어요.';
+    by('resultHome').hidden=onlineMode&&!watch&&!keep;
+    by('again').textContent=watch?'공개 방 목록 →':!onlineMode?'다시 도전하기 →':keep?'방으로 돌아가기 →':'메인으로 →';
+    const sparks=by('resultSparks');
+    sparks.replaceChildren();
+    if(animate&&win!=null){
+      for(let i=0;i<38;i++){
+        const shard=document.createElement('i');
+        const a=i*2.4,r=22+(i*17%59);
+        shard.style.cssText='--x:'+Math.cos(a)*r+'vmax;--y:'+Math.sin(a)*r+'vmax;--a:'+i*137+'deg;--delay:'+((i*23)%260)+'ms';
+        sparks.append(shard);
+      }
+    }
+    overlay.classList.remove('hidden');
+    by('again').focus({preventScroll:true});
+    if(win!=null)sfx.play(watch||win?'rise:1.36 atom:1.15':'crush:.76 void:.81',.65,true);
+  }
   function finish(win){
     if(ended)return;
-    if(onlineMode){
-      ended=true;paused=false;pauseMenu.classList.add('hidden');keys.clear();
-      intro=0;pendingFinale=null;sfx.stop();
-      if(spectating){
-        ui.result.textContent=win==null?'관전 종료':win?'블루 팀 승리':'레드 팀 승리';
-        ui['result-detail'].textContent='관전이 끝났어요.';
-        ui.overlay.classList.remove('hidden');by('again').textContent='공개 방 목록 →';
-        clearRoom();return;
-      }
-      const keep=net.state.connected&&net.state.hostId===expectedHost;
-      if(keep){if(net.state.isHost){net.unlist();net.updateProfile({playing:false,ready:false});}}
-      else clearRoom();
-      by('resultHome').hidden=!keep;
-      by('again').textContent=keep?'방으로 돌아가기 →':'메인으로 →';
-      ui.result.textContent=win==null?'대전 중단':win?'승리!':'패배';
-      ui['result-detail'].textContent=win==null?'참가자가 나갔거나 연결이 끊겨 대전을 종료했어요.':'대전이 끝났어요. 다시 레디를 눌러 재대결할 수 있어요.';
-      ui.overlay.classList.remove('hidden');
-      return;
-    }
-    ended=true;keys.clear();ui.result.textContent=win?'실험 성공!':'다시 도전!';ui['result-detail'].textContent=win?'훈련 상대를 쓰러뜨렸어요.':'훈련 상대에게 쓰러졌어요.';ui.overlay.classList.remove('hidden');}
+    ended=true;paused=false;pauseMenu.classList.add('hidden');keys.clear();
+    intro=0;pendingFinale=null;sfx.stop();
+    const watch=spectating;
+    const keep=onlineMode&&!watch&&net.state.connected&&net.state.hostId===expectedHost;
+    if(keep&&net.state.isHost){net.unlist();net.updateProfile({playing:false,ready:false});}
+    showResult(win,watch,keep);
+    if(onlineMode&&!keep)clearRoom();
+  }
   // Route around corners with clearance for the character's collision circle.
   const corners=walls.flatMap(w=>[w.x-23,w.x+w.w+23].flatMap(x=>
     [w.y-23,w.y+w.h+23].map(y=>({x,y}))));
@@ -1704,6 +1739,6 @@
       for(const h of hits)h.t+=dt;for(const e of explosions)e.t+=dt;explosions=explosions.filter(e=>e.t<(e.ultimate?1.8:.75));
       hits=hits.filter(h=>h.t<.52);
     }
-    if(title.classList.contains('closed')){draw();feedback();if(intro)cutIn();}requestAnimationFrame(loop);}reset();requestAnimationFrame(loop);
+    if(!ended&&title.classList.contains('closed')){draw();feedback();if(intro)cutIn();}requestAnimationFrame(loop);}reset();requestAnimationFrame(loop);
 })();
 

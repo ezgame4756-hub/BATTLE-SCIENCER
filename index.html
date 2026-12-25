@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#081322">
   <title>배틀 싸이언서 | 과학자 대전</title>
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
   <section id="title-screen" class="title-screen"><div class="title-art"></div><div class="title-copy"><div class="title-tag">THE THEORY OF EVERYTHING</div><h1>배틀<br><span>싸이언서</span></h1><p class="title-en">BATTLE SCIENCER</p><p class="title-description">과학의 법칙이 전투가 되는 순간.<br>빛과 시공간을 다루는 아인슈타인이 되어 싸워라.</p><button id="start-game">테스트</button><nav><button id="online">온라인 대전 (베타)</button><button id="showcase">궁극기 체험</button><button id="guide">캐릭터 선택</button><button id="settings">설정</button></nav><small>WASD 이동  ·  숫자 패드 7 / 8 / 9 / 6  ·  Esc 일시정지</small></div><div class="title-number">01 <span>/ EINSTEIN</span></div></section>
@@ -53,10 +53,45 @@
 <main class="shell" inert>
     <header><div><span class="eyebrow">BATTLE SCIENCER · PROTOTYPE 01</span><h1>아인슈타인 <span>실험실</span></h1><p>빛과 시공간을 다루는 첫 번째 전투 실험</p></div><span class="badge"><i></i> 로컬 플레이 테스트</span></header>
     <section class="layout">
-      <div class="game-panel"><div class="canvas-wrap"><canvas id="game" width="960" height="600" aria-label="아인슈타인 전투 훈련장"></canvas><button id="watchExit" hidden>관전 중 · 나가기</button><div id="pause-menu" class="overlay hidden"><div><span class="eyebrow">PAUSED</span><h2>일시정지</h2><p>Esc 키를 누르면 계속합니다</p><div class="pause-actions"><button id="pause">계속하기 (Esc)</button><button id="mute">소리 켬</button><button id="restart">다시 시작 <span>↻</span></button><button id="home">메인</button></div></div></div><div id="overlay" class="overlay hidden"><div><span class="eyebrow">SIMULATION COMPLETE</span><h2 id="result"></h2><p id="result-detail"></p><button id="resultHome" hidden>메인</button> <button id="again">다시 도전하기 →</button></div></div></div><div id="hud"></div><div class="game-bottom"><span><b class="blue-dot"></b> 아인슈타인</span><span><b class="red-dot"></b> 훈련 상대</span><span class="hint">벽 뒤에서도 E=mc²는 관통해요</span></div></div>
+      <div class="game-panel"><div class="canvas-wrap"><canvas id="game" width="960" height="600" aria-label="아인슈타인 전투 훈련장"></canvas><button id="watchExit" hidden>관전 중 · 나가기</button><div id="pause-menu" class="overlay hidden"><div><span class="eyebrow">PAUSED</span><h2>일시정지</h2><p>Esc 키를 누르면 계속합니다</p><div class="pause-actions"><button id="pause">계속하기 (Esc)</button><button id="mute">소리 켬</button><button id="restart">다시 시작 <span>↻</span></button><button id="home">메인</button></div></div></div></div><div id="hud"></div><div class="game-bottom"><span><b class="blue-dot"></b> 아인슈타인</span><span><b class="red-dot"></b> 훈련 상대</span><span class="hint">벽 뒤에서도 E=mc²는 관통해요</span></div></div>
       <aside><div class="side-title"><span class="eyebrow">SCIENTIST 001</span><h2>ALBERT<br><em>EINSTEIN</em></h2><p>공격과 제어를 겸비한 균형형</p></div><div class="status"><div><span>체력</span><strong id="hp">1000 / 1000</strong></div><div class="track"><div id="hpbar"></div></div><div><span>궁극기 에너지</span><strong id="energy">100%</strong></div><div class="track energy"><div id="energybar"></div></div></div><div class="skills"><div><kbd>7</kbd><span><strong>광양자</strong><small>전방 자동 조준 · 적과 벽에 막힘</small></span><b id="basic">준비</b></div><div><kbd>8</kbd><span><strong>특수 상대성 이론</strong><small>4초간 평타 강화</small></span><b id="buff">준비</b></div><div><kbd>9</kbd><span><strong>공간 왜곡</strong><small>주변 적과 탄환 감속</small></span><b id="field">준비</b></div><div><kbd>6</kbd><span><strong>E=mc²</strong><small>적과 장애물 관통</small></span><b id="ultimate">충전 중</b></div></div><div class="controls"><strong>조작 가이드</strong><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 이동 · 바라보는 방향의 가장 가까운 적 자동 조준</p><p>오른쪽 숫자 패드 사용 · Num Lock 켜기</p></div></aside>
     </section><footer>PROTOTYPE BUILD 01 <span>수치는 플레이 테스트를 위한 임시 설정입니다.</span></footer>
-  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=11"></script><script src="battle-effects.js?v=18"></script><script src="finales.js"></script><script src="battle-audio.js?v=18"></script><script src="game.js?v=18"></script>
+    <section id="overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="result" aria-describedby="result-detail">
+      <div class="finish-art" aria-hidden="true"></div>
+      <div class="finish-fade" aria-hidden="true"></div>
+      <div id="resultSparks" aria-hidden="true"></div>
+      <div class="finish-stage">
+        <div class="finish-copy">
+          <svg class="finish-badge" viewBox="0 0 400 148" aria-hidden="true">
+            <defs>
+              <linearGradient id="badgeMetal" x2="0" y2="1"><stop stop-color="#fffce5"/><stop offset=".43" stop-color="currentColor"/><stop offset="1" stop-color="var(--deep)"/></linearGradient>
+              <g id="feathers" fill="url(#badgeMetal)">
+                <path d="M137 62 4 29 39 61 138 81Z M139 88 44 68 73 93 147 104Z M151 111 79 99 105 119 169 127Z"/>
+                <path d="M126 48 30 21 110 36Z"/>
+              </g>
+            </defs>
+            <g class="badge-wings"><use href="#feathers"/><use href="#feathers" transform="translate(400 0) scale(-1 1)"/></g>
+            <g class="badge-break" fill="url(#badgeMetal)"><path d="M133 55 30 12 85 55 63 53 144 100 112 66Z M136 113 99 103 120 120Z M78 80 22 60 60 85Z"/><path d="M267 63 370 20 315 63 337 61 256 108 288 74Z M264 121 301 111 280 128Z M322 88 378 68 340 93Z"/></g>
+            <path d="M200 3 270 43 270 105 200 145 130 105 130 43Z" fill="#071326" stroke="url(#badgeMetal)" stroke-width="5"/>
+            <path d="M200 12 262 48 262 100 200 136 138 100 138 48Z" fill="currentColor" fill-opacity=".13" stroke="currentColor"/>
+            <g stroke="url(#badgeMetal)" stroke-width="4" fill="none">
+              <ellipse cx="200" cy="74" rx="50" ry="19"/><ellipse cx="200" cy="74" rx="50" ry="19" transform="rotate(60 200 74)"/><ellipse cx="200" cy="74" rx="50" ry="19" transform="rotate(-60 200 74)"/>
+            </g>
+            <circle cx="200" cy="74" r="9" fill="#fff"/><circle cx="239" cy="62" r="5" fill="currentColor"/>
+            <path class="badge-break" d="M222 0 178 73 202 75 174 148 228 61 203 62Z" fill="#070916" stroke="#070916" stroke-width="4"/>
+          </svg>
+          <div id="resultEnglish" aria-hidden="true"></div>
+          <h2 id="result"></h2>
+          <div class="finish-line"></div>
+          <div id="resultMeta"></div>
+        </div>
+      </div>
+      <div class="finish-bottom">
+        <p id="result-detail"></p>
+        <div class="finish-actions"><button id="resultHome" hidden>메인</button><button id="again">다시 도전하기 →</button></div>
+      </div>
+    </section>
+  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=11"></script><script src="battle-effects.js?v=18"></script><script src="finales.js"></script><script src="battle-audio.js?v=18"></script><script src="game.js?v=19"></script>
   <script>
     const viewer=document.createElement('script');
     if(location.protocol==='file:')viewer.src='arena3d.offline.js';
