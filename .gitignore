@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 *.blend
 *.blend1
+*.mp4
 .DS_Store
 Thumbs.db
 

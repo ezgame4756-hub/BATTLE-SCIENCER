@@ -1,33 +1,49 @@
-# 배틀 싸이언서 — 과학자 10인
+# 배틀 싸이언서 (Battle Sciencer)
 
-PC 브라우저에서 조작과 기술을 시험하는 로컬 1인용 프로토타입입니다. `게임 실행.bat`을 더블클릭하면 로컬 서버와 브라우저가 실행됩니다. Python이 필요합니다. `index.html`을 직접 열면 모델을 포함한 `arena3d.offline.js`를 사용합니다. 3D 코드나 GLB 파일을 수정한 뒤에는 `npm run offline`으로 다시 생성하세요. HTTP로 열면 모듈과 GLB 파일을 각각 로드합니다. Vercel에 정적 사이트로 배포할 수도 있습니다. 온라인 대전은 Supabase Realtime 기반 베타입니다.
+위대한 과학자들이 자신의 이론과 발견으로 싸우는 실시간 3D 대전 게임입니다.  
+PC와 모바일 브라우저에서 바로 실행할 수 있으며, Vercel 정적 호스팅과 Supabase Realtime 기반 1:1 / 3:3 온라인 대전을 지원합니다.
 
-전투 화면은 Three.js를 이용한 실시간 3D입니다. 브라우저에서 WebGL을 사용하지 못하면 2D 화면으로 돌아갑니다.
+- **라이브 배포**: https://battle-sciencer.vercel.app/
+- **로컬 실행**: `게임 실행.bat` 더블클릭 (`python tools/start_game.py`)
 
-## 아인슈타인 3D 시제품
+---
 
-`assets/models/einstein-prototype.blend`는 Blender 원본이고, `einstein-prototype.glb`는 게임에 사용할 수 있는 내보내기 파일입니다. 뼈대와 Idle, Run, Photon, Punch 애니메이션을 포함합니다. 단순한 기하학 형태로 만든 첫 시제품이며 현재 3D 경기장에는 개선된 slim 모델이 연결되어 있습니다. `tools/create_einstein.py`로 Blender에서 재생성할 수 있습니다.
+## 프로젝트 파일 구조
 
-- WASD: 8방향 이동과 마지막 이동 방향 설정. 전방 반원에서 가장 가까운 적을 자동 조준하며 대상이 없으면 바라보는 방향으로 발사합니다.
-- 숫자 패드 7: 광양자 (누르고 있으면 연속 발사)
-- 숫자 패드 8: 특수 상대성 이론
-- 숫자 패드 9: 공간 왜곡
-- 숫자 패드 6: E=mc² (테스트 중 시작 시 충전)
-- Num Lock을 켜야 합니다. 브라우저 창을 선택한 뒤 조작하세요.
+```text
+배틀싸이언서/
+├─ index.html              # 메인 진입 HTML, PWA/OG 메타, 모달/터치 UI 마크업
+├─ style.css               # 타이틀, 선택창, 온라인 로비, 결과창, 모바일 반응형 스타일
+├─ game.js                 # 전투 시뮬레이션, AI, 상태 배지, 입력(키보드/터치), HUD
+├─ academy.js              # 15인 과학자 메타데이터(이름, 컬러, 대사, 스킬 설명/쿨타임)
+├─ arena3d.js              # Three.js 실시간 3D 경기장, GLB 모델 로더, 관절 애니메이션
+├─ arena3d.offline.js      # file:// 오프라인 단독 실행용 번들 (npm run offline 생성)
+├─ battle-effects.js       # 평타/스킬 2D 월드 오버레이 이펙트
+├─ finales.js              # 궁극기 전용 연출 (볼류메트릭 폭발, 주기율표, 분신 등)
+├─ battle-audio.js         # 효과음 풀링 재생
+├─ net.js                  # Supabase Realtime 기반 1:1 · 3:3 온라인 동기화
+├─ supabase-config.js      # Supabase Project URL / Anon Key 설정
+├─ manifest.webmanifest    # 모바일 홈 화면 설치(PWA) 매니페스트
+├─ sw.js                   # 네트워크 우선 서비스 워커
+├─ vendor/                 # Three.js 및 GLTFLoader
+├─ utils/                  # SkeletonUtils, BufferGeometryUtils
+├─ assets/
+│  ├─ models/              # 캐릭터 3D GLB 모델 및 Blender 원본(.blend, gitignore 제외)
+│  ├─ sfx/                 # 스킬/타격 효과음(.wav)
+│  ├─ *-cutin.png          # 캐릭터별 16:9 궁극기 컷인 일러스트
+│  ├─ icon-192.png, 512    # PWA 앱 아이콘
+│  └─ og-banner.png        # 사이트 공유 간판 배너
+└─ tools/
+   ├─ start_game.py        # 로컬 테스트 서버 실행기
+   ├─ build-offline.mjs    # arena3d.offline.js 빌드 스크립트 (npm run offline)
+   ├─ balance.mjs          # 1:1 및 3:3 전체 캐릭터 자동 밸런스 시뮬레이션
+   ├─ model_parts.py       # Blender 공용 메시/관절 빌더
+   └─ create_*.py          # 캐릭터별 Blender 3D 모델 생성 스크립트
+```
 
-임시 수치: 체력 1000, 평타 피해 25, 발사 간격 0.42초. 강화 4초, 발사 속도 20% 증가, 간격 20% 감소, 피해 30% 증가, 재사용 대기 12초. 공간 왜곡 3초, 적 이동 25% 감소, 적 탄환 속도 35% 감소, 재사용 대기 14초. E=mc² 차징 1초, 피해 225, 적과 벽 관통. 연습 상대 체력 99999, 탄환 피해 10. 수치는 `game.js`의 `config`에서 조정할 수 있습니다.
+---
 
-수정된 모델: `assets/models/einstein-slim.blend`, `assets/models/einstein-slim.glb`. 단순한 첫 시제품이므로 그림의 세밀한 얼굴과 의상은 아직 재현되지 않았습니다.
+## 조작법
 
-Esc로 일시정지하거나 재개합니다. 상단 소리 버튼으로 효과음을 끌 수 있습니다.
-
-마리 퀴리 기본 공격은 60도 부채꼴(사거리 230) 가스로, 각 가스가 2초 남습니다. 최초 진입 및 살포 후 1초·2초 시점에 내부에 있으면 피해 20과 표식 1개를 부여합니다. 영역을 벗어나면 그 시점의 피해는 받지 않고, 같은 가스로 재진입해도 최초 피해는 다시 받지 않습니다. 가스마다 피해를 따로 계산하며 표식은 최대 10개입니다. 가스와 표식 폭발은 벽에 막힙니다.
-
-
-## 추가 캐릭터 제작
-
-선택 순서는 아인슈타인, 마리 퀴리, 앨런 튜링, 닐스 보어, 아이작 뉴턴, 찰스 다윈, 스티븐 호킹, 니콜라 테슬라, 에르빈 슈뢰딩거, 갈릴레오 갈릴레이다.
-
-- `academy.js`에 4~10번의 이름, 설명, 색상, 재사용 시간이 있다. 전투 규칙과 이펙트는 `game.js`, 3D 관절 동작은 `arena3d.js`에서 처리한다.
-- Blender에서 `blender -b --factory-startup --python tools/create_seven.py`로 4~10번의 원본과 GLB를 다시 만든다. 기존 출력 파일을 덮어쓰므로 수동으로 편집한 원본은 별도로 보관한다.
-- 로컬 파일용 번들은 `npm ci` 후 `npm run offline`으로 갱신한다.
+- **PC**: `WASD` 이동 · `숫자 패드 7`(평타) / `8`(스킬 1) / `9`(스킬 2) / `6`(궁극기) · `Esc` 일시정지 *(설정에서 키 변경 가능)*
+- **모바일**: 가상 조이스틱 + 4개 터치 스킬 버튼 *(설정에서 크기·위치 직접 조절 가능)*
