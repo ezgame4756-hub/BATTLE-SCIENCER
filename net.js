@@ -11,6 +11,9 @@
   const MOVE_INTERVAL_MS = 66; // ~15Hz
   let createClientFn = null;
   let client = null;
+  let generation = 0;
+  let cancelJoin = null;
+  let cleanup = Promise.resolve();
   let channel = null;
   let roomCode = '';
   let myId = '';
@@ -35,7 +38,6 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ url: url.trim(), anonKey: anonKey.trim() }));
     } catch {}
-    client = null;
   }
 
   async function ensureClient() {
@@ -47,12 +49,10 @@
       const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
       createClientFn = mod.createClient;
     }
-    if (!client) {
-      client = createClientFn(url, anonKey, {
-        realtime: { params: { eventsPerSecond: 20 } }
-      });
-    }
-    return client;
+    return createClientFn(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      realtime: { params: { eventsPerSecond: 20 } }
+    });
   }
 
   function emit(event, data) {
@@ -74,10 +74,15 @@
   }
 
   async function joinRoom(code, profile) {
-    await leaveRoom();
+    const previous = leaveRoom();
+    const ticket = generation;
+    await previous;
+    if (ticket !== generation) return false;
     const sb = await ensureClient();
+    if (ticket !== generation) { sb.realtime.disconnect(); return false; }
+    client = sb;
     roomCode = code.trim().toUpperCase();
-    myId = myId || (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10));
+    myId = (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10));
     myProfile = { ...myProfile, ...profile, joinedAt: Date.now() };
 
     channel = sb.channel(`battle:${roomCode}`, {
@@ -87,26 +92,41 @@
       }
     });
 
-    channel
-      .on('presence', { event: 'sync' }, syncPresence)
-      .on('broadcast', { event: 'm' }, ({ payload }) => emit('move', payload))
-      .on('broadcast', { event: 'a' }, ({ payload }) => emit('action', payload))
-      .on('broadcast', { event: 'h' }, ({ payload }) => emit('hit', payload))
-      .on('broadcast', { event: 'g' }, ({ payload }) => emit('game', payload));
+    const room = channel;
+    const active = () => ticket === generation && room === channel;
+    room.on('presence', { event: 'sync' }, () => { if (active()) syncPresence(); });
+    for (const [event, name] of Object.entries({m:'move', a:'action', h:'hit', g:'game'})) {
+      room.on('broadcast', { event }, ({payload}) => { if (active()) emit(name, payload); });
+    }
 
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('방 연결 시간이 초과되었습니다.')), 10000);
-      channel.subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
-          clearTimeout(timer);
-          await channel.track(myProfile);
-          resolve();
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          clearTimeout(timer);
-          reject(new Error(`채널 연결 실패: ${status}`));
-        }
+    try {
+      return await new Promise((resolve, reject) => {
+        let joined = false;
+        const timer = setTimeout(() => reject(new Error('방 연결 시간이 초과되었습니다.')), 10000);
+        cancelJoin = () => { clearTimeout(timer); resolve(false); };
+        room.subscribe(async status => {
+          if (!active()) return;
+          if (status === 'SUBSCRIBED') {
+            try {
+              const result = await room.track(myProfile);
+              if (!active()) return;
+              if (result !== 'ok') throw new Error('참가자 등록 실패');
+              joined = true;
+              clearTimeout(timer);
+              cancelJoin = null;
+              resolve(true);
+            } catch (err) { reject(err); }
+          } else if (['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)) {
+            if (!joined) return reject(new Error('채널 연결 실패: ' + status));
+            leaveRoom();
+            emit('disconnect');
+          }
+        });
       });
-    });
+    } catch (err) {
+      if (active()) leaveRoom();
+      throw err;
+    }
   }
 
   async function updateProfile(patch) {
@@ -114,17 +134,42 @@
     if (channel) await channel.track(myProfile);
   }
 
-  async function leaveRoom() {
-    if (channel) {
-      try { await channel.untrack(); } catch {}
-      try { await channel.unsubscribe(); } catch {}
-      channel = null;
-    }
+  function leaveRoom() {
+    generation++;
+    cancelJoin?.();
+    cancelJoin = null;
+    const room = channel, sb = client;
+    channel = client = null;
     members = [];
-    hostId = '';
-    roomCode = '';
-    lastMoveSig = '';
+    hostId = roomCode = myId = lastMoveSig = '';
+    lastMoveSentAt = 0;
+    myProfile = { team: 0, ready: false };
+    if (!sb) return cleanup;
+    // Detach handlers immediately. Bound cleanup even if the socket is gone.
+    cleanup = (async () => {
+      let timer;
+      try {
+        const release = async () => {
+          if (!room) return;
+          if (sb.realtime.isConnected()) {
+            try { await room.untrack({timeout: 600}); } catch {}
+          }
+          await sb.removeChannel(room);
+        };
+        await Promise.race([release(), new Promise(resolve => { timer = setTimeout(resolve, 1200); })]);
+      } catch {} finally {
+        clearTimeout(timer);
+        sb.realtime.disconnect();
+      }
+    })();
+    return cleanup;
   }
+
+  window.addEventListener('pagehide', () => {
+    const sb = client;
+    leaveRoom();
+    sb?.realtime.disconnect();
+  });
 
   // 위치 전송 최적화: 15Hz 제한 + 변화 없을 시 스킵
   function sendMove(unit) {

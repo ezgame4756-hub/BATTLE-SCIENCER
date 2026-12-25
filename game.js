@@ -36,6 +36,8 @@
     return {id:opts.id||'local',name:opts.name||'',character:opts.character||'einstein',team:opts.team??0,isPlayer:!!opts.isPlayer,isBot:!!opts.isBot,x:opts.x??155,y:opts.y??300,tx:opts.x??155,ty:opts.y??300,r:opts.r??17,hp:opts.hp??config.hp,maxHp:opts.maxHp??config.hp,dx:opts.dx??1,dy:0,shot:opts.shot??0,buff:0,buffCd:0,fieldCd:0,energy:100,vx:0,vy:0,walk:0,trail:[],animation:'',animationTime:0,marks:0,markTime:0,move:0,strafe:1,punch:null,pendingCurie:false};
   }
   function reset(onlineRoster=null){
+    document.getElementById('restart').hidden=!!onlineRoster;
+    document.getElementById('again').textContent=onlineRoster?'메인으로 →':'다시 도전하기 →';
     pendingFinale=null;flash=0;finales.reset();sfx.stop();fx.reset();scienceFX.length=0;nextGolemSync=0;pulses.length=0;if(paused)toggle();intro=0;pendingCurie=false;explosions=[];punches=[];canvas.style.transform="";
     if(Array.isArray(onlineRoster)&&onlineRoster.length){
       onlineMode=true;
@@ -467,9 +469,21 @@
     e.preventDefault();if(!e.repeat)action(code);keys.add(code);
   });
   window.addEventListener('keyup',e=>keys.delete(base[layout.indexOf(e.code)]));window.addEventListener('blur',()=>keys.clear());
-  document.querySelector('#restart').onclick=reset;document.querySelector('#again').onclick=reset;
+  document.querySelector('#restart').onclick=()=>onlineMode?by('home').click():reset();
+  document.querySelector('#again').onclick=()=>onlineMode?by('home').click():reset();
   function burst(x,y,color){for(let i=0;i<9;i++){const a=Math.random()*Math.PI*2,s=25+Math.random()*90;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.35,color});}}
-  function finish(win){ended=true;keys.clear();ui.result.textContent=win?'실험 성공!':'다시 도전!';ui['result-detail'].textContent=win?'훈련 상대를 쓰러뜨렸어요.':'훈련 상대에게 쓰러졌어요.';ui.overlay.classList.remove('hidden');}
+  function finish(win){
+    if(ended)return;
+    if(onlineMode){
+      ended=true;paused=false;pauseMenu.classList.add('hidden');keys.clear();
+      intro=0;pendingFinale=null;sfx.stop();
+      clearRoom();
+      ui.result.textContent=win==null?'대전 중단':win?'승리!':'패배';
+      ui['result-detail'].textContent=win==null?'참가자가 나갔거나 연결이 끊겨 대전을 종료했어요.':'대전이 끝나 방에서 나왔어요.';
+      ui.overlay.classList.remove('hidden');
+      return;
+    }
+    ended=true;keys.clear();ui.result.textContent=win?'실험 성공!':'다시 도전!';ui['result-detail'].textContent=win?'훈련 상대를 쓰러뜨렸어요.':'훈련 상대에게 쓰러졌어요.';ui.overlay.classList.remove('hidden');}
   function update(dt){
     if(ended||!title.classList.contains('closed'))return;elapsed+=dt;
     flash=Math.max(0,flash-dt);finales.tick(dt);fx.tick(dt);tickScience(dt);
@@ -1051,6 +1065,7 @@
   let savedMotion,savedScene;
   by('settings').addEventListener('click',()=>{savedMotion=motionOn.checked;savedScene=sceneOn.checked});
   book.onclose=()=>{
+    if(!book.open&&!by('lobby').hidden&&!onlineMode)clearRoom();
     if(!by('options').hidden){motionOn.checked=savedMotion;sceneOn.checked=savedScene}
     pending=-1;
   };
@@ -1143,7 +1158,7 @@
     draft[pending]=e.code;pending=-1;bindings();
   };
   by('home').onclick=()=>{
-    if(onlineMode&&window.battleNet)window.battleNet.leaveRoom();
+    if(onlineMode)clearRoom();
     reset();title.classList.remove('closed');
     document.querySelector('main').inert=true;by('start-game').focus();
   };
@@ -1152,6 +1167,22 @@
   };
   // 온라인 대전 로비 & Supabase Realtime 연동
   const net=window.battleNet;
+  let lobbyRequest=0;
+  function clearRoom(message=''){
+    lobbyRequest++;
+    net?.leaveRoom();
+    by('lobby-room').hidden=true;by('lobby-connect').hidden=false;
+    by('roomCode').value='';by('roomLabel').textContent='';
+    by('team0').replaceChildren();by('team1').replaceChildren();
+    by('startMatch').disabled=true;by('lobbyNotice').textContent=message;
+  }
+  function interrupted(){
+    if(onlineMode&&!ended)finish(null);
+    else clearRoom('연결이 끊겼어요. 다시 입장해 주세요.');
+  }
+  window.addEventListener('pageshow',e=>{
+    if(e.persisted&&(onlineMode&&!ended||book.open&&!by('lobby').hidden))interrupted();
+  });
   function showLobby(){
     by('lobby').hidden=false;by('manual').hidden=true;by('options').hidden=true;
     if(net){const cfg=net.getSavedConfig();by('sbUrl').value=cfg.url;by('sbKey').value=cfg.anonKey;}
@@ -1170,14 +1201,16 @@
   };
   async function enterRoom(code){
     if(!net)return;
+    const request=++lobbyRequest;
     by('lobbyNotice').textContent='방에 연결 중...';
     try{
-      await net.joinRoom(code,{name:displayName(),character:selectedCharacter,team:0});
+      const joined=await net.joinRoom(code,{name:displayName(),character:selectedCharacter,team:0});
+      if(!joined||request!==lobbyRequest)return;
       by('lobby-connect').hidden=true;by('lobby-room').hidden=false;
       by('roomLabel').textContent=net.state.roomCode;
       by('roomModeLabel').textContent=matchMode==='3v3'?'3 대 3':'1 대 1';
       by('lobbyNotice').textContent='연결됨! 친구에게 방 코드를 공유하세요.';
-    }catch(err){by('lobbyNotice').textContent=err.message||'연결 실패';}
+    }catch(err){if(request===lobbyRequest)clearRoom(err.message||'연결 실패');}
   }
   by('createRoom').onclick=()=>{
     const code=by('roomCode').value.trim()||Math.random().toString(36).slice(2,7).toUpperCase();
@@ -1188,11 +1221,7 @@
     if(!code){by('lobbyNotice').textContent='입장할 방 코드를 입력해 주세요.';return;}
     enterRoom(code);
   };
-  by('leaveRoom').onclick=async()=>{
-    if(net)await net.leaveRoom();
-    by('lobby-room').hidden=true;by('lobby-connect').hidden=false;
-    by('lobbyNotice').textContent='';
-  };
+  by('leaveRoom').onclick=()=>clearRoom();
   by('switchTeam').onclick=async()=>{
     if(!net||!net.state.connected)return;
     const me=net.state.members.find(m=>m.id===net.state.myId);
@@ -1206,7 +1235,12 @@
     book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(roster);
   };
   if(net){
+    net.on('disconnect',interrupted);
     net.on('presence',({members,hostId,isHost,myId})=>{
+      if(onlineMode){
+        if(!ended&&units.some(u=>!members.some(m=>m.id===u.id)))interrupted();
+        return;
+      }
       const t0=by('team0'),t1=by('team1');t0.innerHTML='';t1.innerHTML='';
       for(const m of members){
         const li=document.createElement('li');
@@ -1251,9 +1285,10 @@
         }
         return;
       }
-      if(p.type==='start'){
+      if(p.id!==net.state.hostId)return;
+      if(p.type==='start'&&!onlineMode&&book.open&&p.roster?.some(m=>m.id===net.state.myId)){
         matchMode=p.mode||'1v1';book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(p.roster);
-      }else if(p.type==='end'){
+      }else if(p.type==='end'&&onlineMode){
         finish(player.team===p.winTeam);
       }
     });
