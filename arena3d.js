@@ -373,6 +373,7 @@ try {
         activeIds.add(u.id);
         const ra=getRemoteActor(u);
         if(!ra)continue;
+        ra.group.children[0].material.color.set(u.team===player.team?'#68f5ff':'#ff776c');
         ra.group.visible=true;setPosition(ra.group,u);
         const raAngle=Math.atan2(u.dx,u.dy);
         const dAng=Math.atan2(Math.sin(raAngle-ra.actor.rotation.y),Math.cos(raAngle-ra.actor.rotation.y));

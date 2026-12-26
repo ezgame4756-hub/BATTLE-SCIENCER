@@ -46,7 +46,7 @@ window.createSkillEffects = function(ctx) {
       const ax=anchor.x-base.x,ay=anchor.y-base.y;
       const r=(k===0?30:ult?105:63)*(.25+.75*s);
       ctx.save();ctx.translate(base.x,base.y);ctx.lineJoin=ctx.lineCap='round';
-      ctx.globalAlpha=(online&&!e.local?.54:.93)*(1-t*t);
+      ctx.globalAlpha=.93*(1-t*t);
       ctx.shadowColor=color;ctx.shadowBlur=online||reduced?0:7;
       if(!k){
         ctx.rotate(Math.atan2(.77*Math.sin(e.angle),Math.cos(e.angle)));

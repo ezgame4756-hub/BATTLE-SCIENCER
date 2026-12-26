@@ -107,7 +107,7 @@ window.createFinales=function(ctx){
       const [c,h]=palettes[id],q=project(point,.35),p=sat(t/.58);
       const local=u.isPlayer,fade=sat((end-t)*3.4);
       ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
-      ctx.globalAlpha=fade*(online&&!local?.58:1);
+      ctx.globalAlpha=fade;
       if(local&&motion&&p<1){
         const v=ctx.createRadialGradient(q.x,q.y,60,q.x,q.y,610);
         v.addColorStop(0,'#05061700');v.addColorStop(1,'#040314af');
