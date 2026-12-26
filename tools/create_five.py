@@ -26,6 +26,7 @@ profiles={
  'jang':('322970','c8a657','191a36','8baaff')}
 for id,colors in profiles.items():
     coat,trim,hair,light=[mat(id+str(i),v,.13,1 if i==3 else 0) for i,v in enumerate(colors)]
+    face=mat(id+' Skin',dict(faraday='dca47e',lovelace='f4bd9c',alhazen='bd805c',mendel='e6ae89',jang='df9f70')[id])
     t=pivot(id)
     M.p=body=pivot('Jacket',(0,0,.93),t)
     hem=.77 if id=='faraday' else .39
@@ -33,7 +34,7 @@ for id,colors in profiles.items():
     loft('Robe',[(hem,w,.255,0,.04),(.95,.27,.19,0,0),(1.18,.236,.177,0,0),(1.48,.35,.212,0,0),(1.59,.17,.14,0,0)],coat)
     for z,r,d in [(hem,w,.26),(1.02,.28,.196)]:
         loft('Braid',[(z,r,d,0,.04 if z==hem else 0),(z+.042,r,d,0,.04 if z==hem else 0)],trim)
-    rod('Neck',(0,0,1.505),(0,0,1.77),.114,brass)
+    rod('Neck',(0,0,1.505),(0,0,1.77),.114,face)
     ring('Collar',(0,0,1.552),.144,.039,trim)
     box('Clasp',(0,-.21,1.227),(.095,.036,.095),gold,.009,.785)
     box('Enamel',(0,-.235,1.227),(.052,.018,.052),light,.005,.785)
@@ -57,7 +58,7 @@ for id,colors in profiles.items():
         h=Vector((s*.48,-.29,1.17 if s<0 else .96))
         rod('Cuff',e,h,.103,coat,.127)
         rod('Band',e.lerp(h,.62),e.lerp(h,.8),.136,trim)
-        ball('Glove',h,(.11,)*3,brass)
+        ball('Glove',h,(.11,)*3,face)
         if id=='faraday':
             rod('Coil',e,h,.154,ink,.181)
             for j in range(7):rod('Winding',e.lerp(h,j/7),e.lerp(h,(j+.62)/7),.18,trim if j%2 else light)
@@ -81,15 +82,46 @@ for id,colors in profiles.items():
             for a in [0,.8,1.57]:ring('Sphere',(-.52,-.32,1.42),.224,.017,gold,(a,.3,0))
             ball('Star',(-.52,-.32,1.42),(.082,)*3,light)
     M.p=pivot('Head',(0,0,1.6),body)
-    ball('Helmet',(0,0,1.93),(.328,.294,.343),hair)
-    ball('Mask',(0,-.162,1.885),(.299,.19,.245),ink)
+    # Shared toy proportions, with the features seated directly on the oval.
+    ball('Face',(0,-.02,1.94),(.296,.263,.34),face)
+    ball('Hair back',(0,.081,2.015),(.31,.241,.301),hair)
+    brow=steel if id=='alhazen' else hair
+    slope=dict(faraday=-.21,lovelace=.14,alhazen=-.12,mendel=.19,jang=-.18)[id]
     for s in [-1,1]:
-        ball('Lens',(s*.121,-.343,1.92),(.078,.026,.043),light,-s*.24)
-        ball('Brow',(s*.133,-.331,2.005),(.125,.032,.026),trim,-s*.23)
-        if id=='mendel':ring('Spectacles',(s*.121,-.359,1.92),.102,.013,gold,(tau/4,0,0))
-        if id in ['lovelace','faraday']:
-            for i in range(5):ball('Curl',(s*(.07+i*.06),-.12,2.22-i*.034),(.092,.158,.145),hair,s*.8)
-    for j in [-1,0,1]:box('Vent',(j*.045,-.334,1.784),(.017,.025,.066),gold,.005)
+        ball('Ear',(s*.286,-.017,1.91),(.049,.044,.073),face)
+        ball('Eye white',(s*.116,-.252,1.95),(.078,.037,.044),white)
+        ball('Pupil',(s*.111,-.284,1.95),(.025,.017,.029),ink)
+        ball('Catchlight',(s*.111-.007,-.299,1.961),(.007,)*3,white)
+        ball('Eyebrow',(s*.122,-.242,2.064 if id=='mendel' else 2.025),(.094,.027,.021),brow,s*slope)
+        ball('Temple',(s*.258,0,2.077),(.05,.14,.138),hair,s*.18)
+        if id=='mendel':
+            ring('Spectacles',(s*.117,-.306,1.95),.086,.01,brass,(tau/4,0,0))
+            rod('Arm',(s*.203,-.306,1.95),(s*.299,-.018,1.963),.009,brass)
+        if id in ('alhazen','jang'):
+            ball('Mustache',(s*.069,-.267,1.815),(.088,.032,.028),brow,s*.21)
+        if id=='lovelace':
+            for i in range(4):
+                ball('Ringlet',(s*(.286+.014*sin(i)),.018,2.06-i*.105),(.09,.129,.122),hair,s*.4)
+            ball('Part',(s*.145,-.085,2.187),(.181,.17,.099),hair,s*.41)
+        if id=='faraday':
+            for i in range(3):
+                ball('Wave',(s*(.124+i*.068),-.044,2.232-i*.05),(.116,.181,.103),hair,s*.48)
+    ball('Nose',(0,-.276,1.874),(.05,.058,.074),face)
+    for s in [-1,1]:
+        rod('Smile',(0,-.251,1.772),(s*.062,-.241,1.788 if id in ('lovelace','mendel') else 1.772),.009,ink)
+    if id=='faraday':
+        ball('Quiff',(-.046,-.122,2.229),(.171,.148,.105),hair,-.32)
+    if id=='lovelace':
+        ball('Bun',(0,.175,2.24),(.196,.169,.164),hair)
+        for s in [-1,1]:
+            ball('Pearl',(s*.314,-.048,1.835),(.033,)*3,gold)
+    if id=='mendel':
+        rod('Bridge',(-.034,-.306,1.96),(.034,-.306,1.96),.011,brass)
+        ball('Part',(-.056,-.09,2.194),(.235,.164,.111),hair,-.18)
+    if id=='alhazen':
+        ball('Beard',(0,-.102,1.707),(.212,.154,.155),steel)
+    if id=='jang':
+        ball('Goatee',(0,-.188,1.684),(.084,.067,.091),hair)
     if id=='jang':
         box('Hat',(0,0,2.26),(.62,.52,.267),ink,.08)
         box('Wings',(0,.06,2.169),(1.24,.108,.106),hair)
@@ -97,7 +129,7 @@ for id,colors in profiles.items():
     if id=='lovelace':
         for i in range(7):ball('Rose',(.258+.082*cos(i),-.25,2.16+.082*sin(i)),(.056,)*3,trim)
         ball('Heart',(.258,-.26,2.16),(.062,)*3,gold)
-    if id in ['alhazen','mendel']:
-        for i in range(3):ring('Wrap',(0,0,2.109+i*.069),.319-i*.032,.073,hair if id=='alhazen' else coat,(0,.14,0))
+    if id=='alhazen':
+        for i in range(3):ring('Wrap',(0,0,2.166+i*.069),.319-i*.032,.073,hair if id=='alhazen' else coat,(0,.14,0))
     export(t,id)
     for obj in list(scene.objects):bpy.data.objects.remove(obj,do_unlink=True)

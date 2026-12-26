@@ -151,7 +151,7 @@
   <script>
     const viewer=document.createElement('script');
     if(location.protocol==='file:')viewer.src='arena3d.offline.js';
-    else {viewer.type='module';viewer.src='arena3d.js?v=38';}
+    else {viewer.type='module';viewer.src='arena3d.js?v=39';}
     viewer.onerror=()=>{window.finishBootModel?.(false);document.getElementById('model-status').textContent='3D 로딩 실패 · 게임 실행.bat으로 열어 주세요.'};
     document.body.append(viewer);
     if('serviceWorker' in navigator && location.protocol.startsWith('http')){
