@@ -19,46 +19,110 @@ teal=mat('Turquoise','078694')
 silver=mat('Pewter','b0c4cc',.5)
 moss=mat('Emerald','205d37')
 profiles={
- 'faraday':('192b61','bf6230','e5e2dc','347eff'),
- 'lovelace':('94173c','f5bc87','402131','ff8b98'),
+ 'faraday':('202a41','bf6230','e5e2dc','347eff'),
+ 'lovelace':('662972','f5bc87','402131','ff8b98'),
  'alhazen':('035146','ffebbb','fff6d9','62fff4'),
- 'mendel':('633621','93ad33','493830','b4f531'),
- 'jang':('322970','c8a657','191a36','8baaff')}
+ 'mendel':('252333','93ad33','493830','b4f531'),
+ 'jang':('b71f2f','c8a657','191a36','8baaff')}
 for id,colors in profiles.items():
     coat,trim,hair,light=[mat(id+str(i),v,.13,1 if i==3 else 0) for i,v in enumerate(colors)]
     face=mat(id+' Skin',dict(faraday='dca47e',lovelace='f4bd9c',alhazen='bd805c',mendel='e6ae89',jang='df9f70')[id])
     t=pivot(id)
     M.p=body=pivot('Jacket',(0,0,.93),t)
-    hem=.77 if id=='faraday' else .39
-    w=.32 if id=='faraday' else .445 if id=='lovelace' else .36
-    loft('Robe',[(hem,w,.255,0,.04),(.95,.27,.19,0,0),(1.18,.236,.177,0,0),(1.48,.35,.212,0,0),(1.59,.17,.14,0,0)],coat)
-    for z,r,d in [(hem,w,.26),(1.02,.28,.196)]:
-        loft('Braid',[(z,r,d,0,.04 if z==hem else 0),(z+.042,r,d,0,.04 if z==hem else 0)],trim)
-    rod('Neck',(0,0,1.505),(0,0,1.77),.114,face)
-    ring('Collar',(0,0,1.552),.144,.039,trim)
-    box('Clasp',(0,-.21,1.227),(.095,.036,.095),gold,.009,.785)
-    box('Enamel',(0,-.235,1.227),(.052,.018,.052),light,.005,.785)
+    # Closed elliptical sections overlap the shoulder yoke and neck at every pose.
+    def cloth(name,color,*rows):
+        loft(name,[(z,w,d,0,0) for z,w,d in rows],color)
+    def facing(name,color,side,points):
+        panel(name,[(side*x,-y,z) for x,y,z in points],color)
+    rod('Neck',(0,0,1.49),(0,0,1.76),.126,face)
+    chest=[(1.23,.264,.185),(1.445,.346,.217),(1.515,.316,.194),(1.585,.166,.147)]
+    if id=='faraday':
+        slate=mat('Waistcoat','465575')
+        cloth('Frock coat',coat,(.74,.31,.232),(.88,.308,.215),(1.07,.259,.181),*chest)
+        cloth('Shirt collar',white,(1.51,.191,.17),(1.644,.149,.142))
+        ball('Vest',(0,-.159,1.288),(.147,.069,.271),slate)
+        facing('Shirt',white,1,[(-.122,.203,1.548),(0,.242,1.277),(.122,.203,1.548)])
+        for side in [-1,1]:
+            facing('Notched lapel',slate,side,[(.128,.17,1.567),(.245,.163,1.475),(.182,.192,1.46),(.231,.18,1.419),(.011,.239,1.109)])
+            ball('Cravat',(side*.069,-.222,1.53),(.083,.052,.053),ink,side*-.18)
+        ball('Knot',(0,-.261,1.525),(.044,.034,.043),ink)
+        for i in range(3):ball('Stud',(0,-.231,1.09+i*.074),(.017,)*3,gold)
+    elif id=='lovelace':
+        velvet=mat('Velvet','341735')
+        cloth('Bell skirt',coat,(.199,.605,.425),(.26,.606,.425),(.57,.52,.39),(.84,.399,.304),(1.098,.202,.161))
+        for z,w,d in [(.21,.615,.433),(.32,.595,.427),(.76,.45,.351)]:
+            cloth('Flounce',velvet,(z,w,d),(z+.045,w-.015,d-.008))
+            cloth('Piping',trim,(z,w+.004,d+.004),(z+.012,w+.001,d+.001))
+        cloth('Bodice',coat,(.98,.268,.206),(1.08,.209,.172),*chest)
+        cloth('Sash',velvet,(1.016,.264,.207),(1.093,.218,.179))
+        cloth('Lace yoke',velvet,(1.406,.353,.226),(1.514,.33,.204),(1.586,.179,.158),(1.631,.148,.14))
+        for i in range(13):
+            a=(i-6)*.216
+            ball('Pearl',(.302*sin(a),-.213*cos(a),1.526-.107*cos(a)),(.019,)*3,white)
+        ball('Cameo',(0,-.234,1.411),(.051,.025,.067),gold)
+        ball('Opal',(0,-.252,1.411),(.034,.018,.049),light)
+    elif id=='alhazen':
+        cloth('Kaftan',coat,(.232,.416,.303),(.91,.306,.221),(1.13,.268,.201),*chest)
+        cloth('Undertunic',white,(1.431,.247,.209),(1.633,.16,.154))
+        cloth('Woven sash',brass,(.925,.323,.236),(1.07,.299,.222))
+        cloth('Sash piping',gold,(.977,.32,.24),(1.003,.316,.237))
+        for side in [-1,1]:
+            facing('Mantle border',trim,side,[(.123,.22,1.567),(.227,.21,1.532),(.112,.235,1.066),(.036,.234,1.066)])
+            facing('Open robe',trim,side,[(.046,.227,.925),(.122,.22,.925),(.208,.276,.236),(.12,.304,.236)])
+        box('Buckle',(0,-.244,.99),(.116,.037,.116),gold,.013,.785)
+        box('Jade',(0,-.271,.99),(.069,.025,.069),teal,.009,.785)
+    elif id=='mendel':
+        cloth('Cassock',coat,(.211,.365,.274),(.37,.35,.259),(.97,.276,.211),(1.13,.28,.201),*chest)
+        cloth('Clerical collar',white,(1.52,.181,.17),(1.644,.15,.144))
+        cloth('Shoulder cape',coat,(1.283,.408,.255),(1.484,.38,.224),(1.585,.185,.178))
+        cloth('Cape edge',ink,(1.267,.411,.262),(1.303,.409,.258))
+        cloth('Cincture',ink,(.91,.299,.227),(1.023,.286,.219))
+        for side in [-1,1]:
+            bend=(side*.111,-.233,1.477)
+            rod('Chain',(side*.156,-.164,1.56),bend,.009,gold)
+            rod('Chain',bend,(0,-.281,1.237),.009,gold)
+        box('Pectoral cross',(0,-.271,1.16),(.039,.029,.201),gold,.006)
+        box('Crossbar',(0,-.27,1.194),(.134,.028,.039),gold,.006)
+        for i in range(6):ball('Button',(0,-.277+i*.009,.251+i*.115),(.015,)*3,steel)
+    else:
+        cloth('Danryeong',coat,(.257,.433,.285),(.47,.419,.271),(.96,.319,.224),(1.14,.314,.213),*chest)
+        cloth('Inner collar',white,(1.535,.199,.182),(1.64,.156,.151))
+        cloth('Round collar',coat,(1.49,.24,.216),(1.595,.202,.187))
+        cloth('Gakdae',ink,(.934,.34,.247),(1.061,.335,.244))
+        for j in range(12):
+            a=j*tau/12
+            plate=box('Belt plaque',(.339*sin(a),-.248*cos(a),.999),(.094,.031,.069),gold,.009)
+            plate.rotation_euler.z=a
+        box('Rank badge',(0,-.22,1.29),(.319,.032,.315),gold,.009)
+        box('Silk',(0,-.239,1.29),(.281,.018,.278),teal,.006)
+        for side in [-1,1]:
+            facing('Wing',white,side,[(0,.259,1.273),(.116,.259,1.387),(.088,.259,1.281),(.017,.259,1.243)])
+        ball('Crane',(0,-.261,1.262),(.044,.022,.039),white)
+        rod('Bird neck',(0,-.261,1.26),(.018,-.261,1.369),.013,white)
+        ball('Crown',(.018,-.261,1.365),(.021,)*3,ruby)
     for s in [-1,1]:
-        rod('Lapel',(s*.172,-.166,1.533),(0,-.222,1.22),.048,trim,.026)
-        if id=='lovelace':
-            for j in range(5):ball('Lace',(s*(.065+j*.066),-.209,.46),(.049,.04,.046),white)
-        if id=='jang':
-            box('Embroidered badge',(0,-.202,1.35),(.255,.045,.247),gold)
-            box('Sky',(0,-.23,1.35),(.207,.025,.201),coat)
-            rod('Crane',(0,-.25,1.322),(s*.084,-.25,1.405),.024,white,.008)
         M.p=pivot('Hip'+str(s),(s*.16,0,.86),t)
         rod('Leg',(s*.17,0,.12),(s*.159,0,.85),.092,ink,.126)
         box('Boot',(s*.17,-.05,.108),(.23,.36,.19),ink,.054)
         box('Sole',(s*.17,-.05,.045),(.24,.37,.054),trim)
         M.p=pivot('Shoulder'+str(s),(s*.3,0,1.45),body)
         e=Vector((s*.405,0,1.15))
-        rod('Sleeve',(s*.3,0,1.46),e,.13,coat,.102)
-        ball('Shoulder',(s*.31,0,1.44),(.14,.15,.14),coat)
+        wide=id in ('jang','alhazen')
+        radius=.177 if wide else .102
+        rod('Sleeve',(s*.3,0,1.46),e,.137,coat,radius)
+        if id=='lovelace':
+            ball('Puff',(s*.346,0,1.377),(.191,.202,.204),coat)
+            ball('Ribbon',(s*.395,0,1.242),(.145,.142,.051),velvet)
+        else:
+            ball('Shoulder',(s*.31,0,1.44),(.142,.154,.132),coat)
         M.p=pivot('Elbow'+str(s),e,M.p)
         h=Vector((s*.48,-.29,1.17 if s<0 else .96))
-        rod('Cuff',e,h,.103,coat,.127)
-        rod('Band',e.lerp(h,.62),e.lerp(h,.8),.136,trim)
-        ball('Glove',h,(.11,)*3,face)
+        cuff=.201 if wide else .086
+        rod('Cuff',e,e.lerp(h,.86),radius,coat,cuff)
+        rod('Lining',e.lerp(h,.78),e.lerp(h,.94),cuff+.005,trim if id=='alhazen' else white,cuff)
+        if wide:
+            rod('Sleeve opening',e.lerp(h,.934),e.lerp(h,.954),cuff*.83,ink)
+        ball('Hand',h,(.101,)*3,white if id=='lovelace' else face)
         if id=='faraday':
             rod('Coil',e,h,.154,ink,.181)
             for j in range(7):rod('Winding',e.lerp(h,j/7),e.lerp(h,(j+.62)/7),.18,trim if j%2 else light)

@@ -69,7 +69,7 @@ try {
   const failed=new Set();
   const loader=new GLTFLoader();
   function loadModel(id){
-    if(typeof OFFLINE_GLBS==='undefined')return loader.loadAsync('./assets/models/'+id+'.glb'+(['faraday','lovelace','alhazen','mendel','jang'].includes(id)?'?v=39':id==='archimedes'||id==='mendeleev'||id==='heisenberg'||id==='pasteur'||id==='oppenheimer'?'?v=25':''));
+    if(typeof OFFLINE_GLBS==='undefined')return loader.loadAsync('./assets/models/'+id+'.glb'+(['faraday','lovelace','alhazen','mendel','jang'].includes(id)?'?v=40':id==='archimedes'||id==='mendeleev'||id==='heisenberg'||id==='pasteur'||id==='oppenheimer'?'?v=25':''));
     const buffer=Uint8Array.from(atob(OFFLINE_GLBS[id]),c=>c.charCodeAt(0)).buffer;
     return loader.parseAsync(buffer,'');
   }
