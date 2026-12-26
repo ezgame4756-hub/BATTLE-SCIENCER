@@ -16,10 +16,29 @@
   <meta property="og:image" content="https://battle-sciencer.vercel.app/assets/og-banner.png">
   <meta property="og:url" content="https://battle-sciencer.vercel.app/">
   <title>배틀 싸이언서 | 과학자 대전</title>
-  <link rel="stylesheet" href="style.css?v=39">
+  <link rel="preload" as="image" href="assets/og-banner.webp" fetchpriority="high">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="style.css?v=41">
+  <link rel="stylesheet" href="loading.css">
+  <link id="game-fonts" onerror="this.dataset.failed=1" rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Nanum+Brush+Script&amp;family=Space+Grotesk:wght@400;500;600;700&amp;display=swap">
+  <link rel="preload" as="image" href="assets/einstein-cover.webp">
 </head>
 <body>
-  <section id="title-screen" class="title-screen"><div class="title-art"></div><div class="title-copy"><div class="title-tag">THE THEORY OF EVERYTHING</div><h1>배틀<br><span>싸이언서</span></h1><p class="title-en">BATTLE SCIENCER</p><p class="title-description">과학의 법칙이 전투가 되는 순간.<br>빛과 시공간을 다루는 아인슈타인이 되어 싸워라.</p><button id="online">온라인 대전 (베타)</button><nav><button id="start-game">테스트</button><button id="showcase">궁극기 체험</button><button id="guide">캐릭터 선택</button><button id="settings">설정</button></nav><small>WASD 이동  ·  숫자 패드 7 / 8 / 9 / 6  ·  Esc 일시정지</small></div><div class="title-number">01 <span>/ EINSTEIN</span></div></section>
+  <section id="boot" aria-label="배틀 싸이언서 시작">
+    <div class="boot-layout">
+      <img src="assets/og-banner.webp" fetchpriority="high" alt="배틀 싸이언서" width="1200" height="630">
+      <div class="boot-info">
+        <p><strong>사이언서(Sciencer)</strong>는 과학 이론을 단순히 연구하는 데 그치지 않고, 실제 현장에서 직접 활용하는 전투형 과학자입니다. 다양한 분야의 과학 지식을 바탕으로 위기 상황을 해결하거나, 기술을 응용해 전투·탐사·구조 활동 등을 수행합니다.</p>
+        <p>이 직업의 가장 큰 특징은 <strong>“과학을 무기로 삼는다”</strong>는 점입니다. 이론과 실험, 기술과 전술을 하나로 엮어, 책상 위의 과학을 실제 세계에서 바로 써먹는 사람들. 그런 존재가 바로 사이언서입니다.</p>
+        <div class="boot-meter"><progress value="0" max="4" aria-label="게임 준비 진행률"></progress></div>
+        <div class="boot-controls">
+          <span role="status">게임 준비 중…</span>
+          <button type="button" disabled>시작하기 <span aria-hidden="true">›</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="title-screen" inert class="title-screen"><div class="title-art"></div><div class="title-copy"><div class="title-tag">THE THEORY OF EVERYTHING</div><h1>배틀<br><span>싸이언서</span></h1><p class="title-en">BATTLE SCIENCER</p><p class="title-description">과학의 법칙이 전투가 되는 순간.<br>빛과 시공간을 다루는 아인슈타인이 되어 싸워라.</p><button id="online">온라인 대전 (베타)</button><nav><button id="start-game">테스트</button><button id="showcase">궁극기 체험</button><button id="guide">캐릭터 선택</button><button id="settings">설정</button></nav><small>WASD 이동  ·  숫자 패드 7 / 8 / 9 / 6  ·  Esc 일시정지</small></div><div class="title-number">01 <span>/ EINSTEIN</span></div></section>
   <dialog id="book"><form method="dialog"><button>닫기 ×</button></form>
 <section id="manual"><div class="manual-head"><h2>캐릭터 선택</h2><button type="button" id="backToGrid" hidden>← 목록으로</button></div>
 <div id="roster-grid"></div>
@@ -127,12 +146,13 @@
       <button type="button" class="touch-btn atk" data-code="Numpad7">공격</button>
     </div>
   </div>
-  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=34"></script><script src="battle-effects.js?v=34"></script><script src="finales.js?v=34"></script><script src="battle-audio.js?v=34"></script><script src="game.js?v=34"></script>
+  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=34"></script><script src="battle-effects.js?v=34"></script><script src="finales.js?v=36"></script><script src="battle-audio.js?v=34"></script><script src="game.js?v=36"></script>
+  <script src="loading.js?v=36" onerror="document.getElementById('boot').remove();document.getElementById('title-screen').inert=false"></script>
   <script>
     const viewer=document.createElement('script');
     if(location.protocol==='file:')viewer.src='arena3d.offline.js';
-    else {viewer.type='module';viewer.src='arena3d.js?v=34';}
-    viewer.onerror=()=>{document.getElementById('model-status').textContent='3D 로딩 실패 · 게임 실행.bat으로 열어 주세요.'};
+    else {viewer.type='module';viewer.src='arena3d.js?v=36';}
+    viewer.onerror=()=>{window.finishBootModel?.(false);document.getElementById('model-status').textContent='3D 로딩 실패 · 게임 실행.bat으로 열어 주세요.'};
     document.body.append(viewer);
     if('serviceWorker' in navigator && location.protocol.startsWith('http')){
       navigator.serviceWorker.register('./sw.js').catch(()=>{});

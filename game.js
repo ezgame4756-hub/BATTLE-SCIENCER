@@ -4,8 +4,18 @@
   const ui = Object.fromEntries(['hp','hpbar','energy','energybar','basic','buff','field','ultimate','overlay','result','result-detail'].map(id => [id, document.getElementById(id)]));
   const W = canvas.width, H = canvas.height, keys = new Set();
   const fighterArt = new Image();
-  fighterArt.src = 'assets/einstein-fighter.png';
-  const motionFrames = Object.fromEntries(Object.entries({idle:4,run:6,photon:4,punch:5}).map(([name,count]) => [name,Array.from({length:8},(_,direction)=>Array.from({length:count},(_,i)=>{const image=new Image();image.src=`assets/einstein-motion/${name}-${direction}-${i}.png`;return image;}))]));
+  // Only the 2D fallback needs sprites. Fetch frames on first use, not on page load.
+  const motionFrames=new Map(),frameCounts={idle:4,run:6,photon:4,punch:5};
+  function fallbackFrame(name,direction,index){
+    if(!fighterArt.src)fighterArt.src='assets/einstein-fighter.png';
+    const key=name+'-'+direction+'-'+index;
+    if(!motionFrames.has(key)){
+      const img=new Image();
+      img.src='assets/einstein-motion/'+key+'.png';
+      motionFrames.set(key,img);
+    }
+    return motionFrames.get(key);
+  }
   const fx=window.createSkillEffects(ctx);
   const finales=window.createFinales(ctx);
   const sfx=window.createBattleAudio();
@@ -55,6 +65,7 @@
       if(spectating)player.isPlayer=true;
       enemy=units.find(u=>u.team!==player.team)||units[1]||player;
       selectedCharacter=player.character;
+      for(const unit of units)finales.warm?.(unit.character);
       if(window.battle3D)window.battle3D.selectCharacter(selectedCharacter);
       updateSkills();
     }else{
@@ -634,7 +645,7 @@
     }[outcome];
     const hero=watch&&win!=null?units.find(u=>u.team===(win?player.team:1-player.team)&&u.hp>0)||player:player;
     const id=hero.character;
-    const image=id==='curie'?curieArt:id==='turing'?turingArt:academy[id]?loadCutin(id):art;
+    const image=loadCutin(id);
     const seconds=Math.floor(elapsed);
     const clock=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
     const mode=watch?'관전':onlineMode?(player.team===0?'블루 팀':'레드 팀'):'훈련';
@@ -780,6 +791,32 @@
       u.shot+=delay+Math.random()*.09;u.shots=(u.shots||0)+1;
     }
   }
+  // Players send at ~15 Hz, bots at 8 Hz. Never infer running speed from a teleport.
+  function sampleRemote(u,x,y,vx,vy){
+    const gap=elapsed-(u.sampleAt??elapsed);
+    const normal=u.isBot?.125:.066;
+    if(gap>0&&gap<.25){
+      u.interval=(u.interval||normal)*.8+clamp(gap,normal*.7,normal*1.6)*.2;
+    }
+    u.sampleAt=elapsed;
+    u.tx=x;u.ty=y;
+    const speed=Math.hypot(vx,vy);
+    u.vx=speed<=360?vx:0;u.vy=speed<=360?vy:0;
+    if(Math.hypot(x-u.x,y-u.y)>100){u.x=x;u.y=y;}
+  }
+  function advanceRemote(u,dt){
+    const age=elapsed-(u.sampleAt??-1);
+    const horizon=Math.min(.15,(u.interval||(u.isBot?.125:.066))+.025);
+    // Limit prediction to a single update; ease back only after a prolonged gap.
+    const lead=Math.min(age+.025,horizon)*clamp((.38-age)/.18,0,1);
+    let x=u.tx+u.vx*lead,y=u.ty+u.vy*lead;
+    if(walls.some(w=>circleRect(x,y,u.r,w))){x=u.tx;y=u.ty;}
+    const weight=1-Math.exp(-18*dt);
+    u.x+=(clamp(x,u.r,W-u.r)-u.x)*weight;
+    u.y+=(clamp(y,u.r,H-u.r)-u.y)*weight;
+    if(age>.38)u.vx=u.vy=0;
+    u.walk+=Math.hypot(u.vx,u.vy)*dt*.065;
+  }
   function update(dt){
     if(ended||!title.classList.contains('closed'))return;elapsed+=dt;
     flash=Math.max(0,flash-dt);finales.tick(dt);fx.tick(dt);tickScience(dt);
@@ -808,11 +845,7 @@
         const ex=player.x-u.x,ey=player.y-u.y,dist=length(ex,ey);u.dx=ex/dist;u.dy=ey/dist;u.move-=dt;if(u.move<=0){u.strafe=Math.random()<.5?-1:1;u.move=1.2+Math.random()*1.4;}
         let speed=95*(u.slow?.48:1)*(fields.some(f=>f.team!==u.team&&Math.hypot(u.x-f.x,u.y-f.y)<f.r)?.55:1), radial=dist>410?1:dist<240?-1:0;move(u,(u.dx*radial-u.dy*.5*u.strafe)*speed*dt,(u.dy*radial+u.dx*.5*u.strafe)*speed*dt);if(u.shot<=0)fire(u,true);
       }else{
-        // Predict up to one packet interval, then settle on the last confirmed position.
-        const age=elapsed-(u.sampleAt??-1);
-        const lead=Math.max(0,Math.min(.085,age+.035,.2-age));
-        u.x+=(u.tx+u.vx*lead-u.x)*smoothing;u.y+=(u.ty+u.vy*lead-u.y)*smoothing;
-        u.walk+=Math.hypot(u.vx,u.vy)*dt*.065;
+        advanceRemote(u,dt);
       }
       if(u.buff>0){
         u.trail.push({x:u.x,y:u.y,t:elapsed});
@@ -933,7 +966,7 @@
         ctx.fillStyle='#ff85d7';ctx.fillRect(u.x-4,u.y-12,8,18);
         ctx.fillStyle='#fff';ctx.fillText('앨런 튜링',u.x-22,u.y-24);return;
       }
-      if(isPlayer){const name=u.animation||(moving>.12?'run':'idle'),direction=(Math.round(Math.atan2(u.dy,u.dx)/(Math.PI/4))+8)%8,frames=motionFrames[name][direction],duration=name==='punch'?.63:.3;let index=u.animation?Math.min(frames.length-1,Math.floor((1-u.animationTime/duration)*frames.length)):Math.floor((name==='run'?u.walk*.8:elapsed*2)%frames.length);const sprite=frames[index];if(sprite&&sprite.complete&&sprite.naturalWidth){ctx.save();ctx.translate(u.x,u.y);ctx.fillStyle='rgba(9,22,28,.4)';ctx.beginPath();ctx.ellipse(0,16,25,10,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#7df5ff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,15,25,10,0,0,Math.PI*2);ctx.stroke();ctx.drawImage(sprite,-58,-87,116,116);ctx.restore();ctx.strokeStyle='#a6f7ff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(u.x+u.dx*20,u.y+u.dy*20);ctx.lineTo(u.x+u.dx*32,u.y+u.dy*32);ctx.stroke();ctx.fillStyle='#182a36';ctx.fillRect(u.x-25,u.y-70,50,6);ctx.fillStyle='#61e6e5';ctx.fillRect(u.x-25,u.y-70,50*Math.max(0,u.hp)/u.maxHp,6);if(u.buff>0){ctx.strokeStyle='#b4faff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,30,0,Math.PI*2);ctx.stroke();}return;}}
+      if(isPlayer){const name=u.animation||(moving>.12?'run':'idle'),direction=(Math.round(Math.atan2(u.dy,u.dx)/(Math.PI/4))+8)%8,count=frameCounts[name],duration=name==='punch'?.63:.3;let index=u.animation?Math.min(count-1,Math.floor((1-u.animationTime/duration)*count)):Math.floor((name==='run'?u.walk*.8:elapsed*2)%count);const sprite=fallbackFrame(name,direction,index);if(sprite&&sprite.complete&&sprite.naturalWidth){ctx.save();ctx.translate(u.x,u.y);ctx.fillStyle='rgba(9,22,28,.4)';ctx.beginPath();ctx.ellipse(0,16,25,10,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#7df5ff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,15,25,10,0,0,Math.PI*2);ctx.stroke();ctx.drawImage(sprite,-58,-87,116,116);ctx.restore();ctx.strokeStyle='#a6f7ff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(u.x+u.dx*20,u.y+u.dy*20);ctx.lineTo(u.x+u.dx*32,u.y+u.dy*32);ctx.stroke();ctx.fillStyle='#182a36';ctx.fillRect(u.x-25,u.y-70,50,6);ctx.fillStyle='#61e6e5';ctx.fillRect(u.x-25,u.y-70,50*Math.max(0,u.hp)/u.maxHp,6);if(u.buff>0){ctx.strokeStyle='#b4faff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,30,0,Math.PI*2);ctx.stroke();}return;}}
       if(isPlayer && fighterArt.complete && fighterArt.naturalWidth){
         ctx.save();ctx.translate(u.x,u.y);ctx.fillStyle='rgba(9,22,28,.4)';ctx.beginPath();ctx.ellipse(0,16,25,10,0,0,Math.PI*2);ctx.fill();
         ctx.strokeStyle='#7df5ff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,15,25,10,0,0,Math.PI*2);ctx.stroke();
@@ -1025,11 +1058,7 @@
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
       ctx.ellipse(x,y,rx,ry,angle,start,end);ctx.stroke();
     }
-    function glow(x,y,r,c){
-      const g=ctx.createRadialGradient(x,y,0,x,y,r);
-      g.addColorStop(0,'white');g.addColorStop(.26,c);g.addColorStop(1,c+'00');
-      ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
-    }
+    const glow=finales.glow;
     function collectStatuses(u){
       const top=[],bottom=[];
       if(u.stun>0)top.push({text:'기절 '+u.stun.toFixed(1),color:'#ffe04d',ratio:clamp(u.stun/1.2,0,1)});
@@ -1451,8 +1480,7 @@
   const by=id=>document.getElementById(id);
   const sceneOn=by('sceneOn'),motionOn=by('motionOn'),audioOn=by('audioOn');
   let intro=0;
-  const turingArt=new Image();turingArt.src='assets/turing-cutin.png';
-  const art=new Image();art.src='assets/einstein-cover.png';const curieArt=new Image();curieArt.src='assets/marie-curie-cutin.png';
+
   const base=['KeyW','KeyA','KeyS','KeyD','Numpad7','Numpad8','Numpad9','Numpad6'];
   const names=['위','왼쪽','아래','오른쪽','광양자','특수 상대성 이론','공간 왜곡','E=mc²'];
   const keyName=k=>k.replace(/^Key|^Digit/,'').replace('Numpad','Num ').replace('Arrow','');
@@ -1479,11 +1507,22 @@
   function persist(){
     try{localStorage.setItem('battle.v1',JSON.stringify({layout,nickname,muted,scene:sceneOn.checked,motion:motionOn.checked,touch:touchPrefs}))}catch{}
   }
-  function applyTouchPrefs(){
+  let touchLayoutState=-1;
+  window.addEventListener('resize',()=>applyTouchPrefs());
+  function applyTouchPrefs(force=true){
     const tc=by('touch-controls'),joy=by('joy-pad'),sp=by('skill-pad');
     if(!tc||!joy||!sp)return;
     const inGame=title.classList.contains('closed')&&!ended&&!paused;
-    document.body.classList.toggle('mobile-mode',touchPrefs.enabled&&title.classList.contains('closed'));
+    const mobile=touchPrefs.enabled&&title.classList.contains('closed');
+    const state=Number(mobile)+2*Number(inGame)+4*Number(editingTouch);
+    if(force||state!==touchLayoutState){
+      touchLayoutState=state;
+      layoutTouchControls(tc,joy,sp,inGame,mobile);
+    }
+    if(inGame&&player&&!tc.hidden)updateTouchButtons(sp);
+  }
+  function layoutTouchControls(tc,joy,sp,inGame,mobile){
+    document.body.classList.toggle('mobile-mode',mobile);
     tc.hidden=!(editingTouch||(touchPrefs.enabled&&inGame));
     tc.classList.toggle('editing',editingTouch);
     by('edit-touch-bar').hidden=!editingTouch;
@@ -1502,23 +1541,24 @@
     sp.style.left=clamp(touchPrefs.skillPos.x,sHalfX,100-sHalfX)+'%';
     sp.style.top=clamp(touchPrefs.skillPos.y,sHalfY,100-sHalfY)+'%';
     sp.style.bottom='auto';
-    if(inGame&&player&&!tc.hidden){
-      const atk=sp.querySelector('.atk'),s1=sp.querySelector('.s1'),s2=sp.querySelector('.s2'),ult=sp.querySelector('.ult');
-      const setBtn=(el,label,ratio,cooling,ready)=>{
-        if(!el)return;
-        if(el.textContent!==label)el.textContent=label;
-        el.style.setProperty('--p',String(Math.round(clamp(ratio,0,1)*100)));
-        el.classList.toggle('cooling',cooling);
-        el.classList.toggle('ready',ready);
-      };
-      const shotCd=player.shot||0,bCd=player.buffCd||0,fCd=player.fieldCd||0,en=Math.floor(player.energy||0);
-      const bMax=academy[selectedCharacter]?.[7]||config.buffCooldown;
-      const fMax=academy[selectedCharacter]?.[8]||config.fieldCooldown;
-      setBtn(atk,shotCd>.05?shotCd.toFixed(1):'공격',shotCd>.05?shotCd/.7:0,shotCd>.05,shotCd<=.05);
-      setBtn(s1,bCd>.05?bCd.toFixed(1):'스킬 1',bCd>.05?bCd/Math.max(1,bMax):0,bCd>.05,bCd<=.05);
-      setBtn(s2,fCd>.05?fCd.toFixed(1):'스킬 2',fCd>.05?fCd/Math.max(1,fMax):0,fCd>.05,fCd<=.05);
-      setBtn(ult,en>=100?'궁극기':en+'%',en/100,false,en>=100);
-    }
+  }
+  function updateTouchButtons(sp){
+    const atk=sp.querySelector('.atk'),s1=sp.querySelector('.s1'),s2=sp.querySelector('.s2'),ult=sp.querySelector('.ult');
+    const setBtn=(el,label,ratio,cooling,ready)=>{
+      if(!el)return;
+      if(el.textContent!==label)el.textContent=label;
+      const percent=String(Math.round(clamp(ratio,0,1)*100));
+      if(el.style.getPropertyValue('--p')!==percent)el.style.setProperty('--p',percent);
+      el.classList.toggle('cooling',cooling);
+      el.classList.toggle('ready',ready);
+    };
+    const shotCd=player.shot||0,bCd=player.buffCd||0,fCd=player.fieldCd||0,en=Math.floor(player.energy||0);
+    const bMax=academy[selectedCharacter]?.[7]||config.buffCooldown;
+    const fMax=academy[selectedCharacter]?.[8]||config.fieldCooldown;
+    setBtn(atk,shotCd>.05?shotCd.toFixed(1):'공격',shotCd>.05?shotCd/.7:0,shotCd>.05,shotCd<=.05);
+    setBtn(s1,bCd>.05?bCd.toFixed(1):'스킬 1',bCd>.05?bCd/Math.max(1,bMax):0,bCd>.05,bCd<=.05);
+    setBtn(s2,fCd>.05?fCd.toFixed(1):'스킬 2',fCd>.05?fCd/Math.max(1,fMax):0,fCd>.05,fCd<=.05);
+    setBtn(ult,en>=100?'궁극기':en+'%',en/100,false,en>=100);
   }
   // Prevent unwanted browser selection, drag-save, context menus & pull-to-refresh
   window.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault();});
@@ -1639,15 +1679,20 @@
   for(const [id,def] of Object.entries(academy)){
     heroNames[id]=def[0];skillNames[id]=def[5];
   }
+  function artUrl(id){
+    const file=id==='einstein'?'einstein-cover':id==='curie'?'marie-curie-cutin':id+'-cutin';
+    return 'assets/'+file+'.webp';
+  }
   function loadCutin(id){
-    if(!cutins[id]){const img=new Image();img.src='assets/'+id+'-cutin.png';cutins[id]=img;}
+    if(!cutins[id]){const img=new Image();img.src=artUrl(id);cutins[id]=img;}
     return cutins[id];
   }
   // Decode and resize once before combat, keeping at most two prepared portraits.
   const preparedArt=new Map();
   function warmCutin(id){
+    finales.warm(id);
     if(preparedArt.has(id))return;
-    const img=id==='curie'?curieArt:id==='einstein'?art:id==='turing'?turingArt:loadCutin(id);
+    const img=loadCutin(id);
     if(preparedArt.size>=2)preparedArt.delete(preparedArt.keys().next().value);
     preparedArt.set(id,null);
     img.decode().then(()=>{
@@ -1693,7 +1738,7 @@
       card.className='char-card'+(id===selectedCharacter?' active':'');
       const accent=academy[id]?.[3]||['#56e4ff','#a8fa70','#ff79c9'][i]||'#56e4ff';
       card.style.setProperty('--c',accent);
-      const src=id==='einstein'?'assets/einstein-cover.png':id==='curie'?'assets/marie-curie-cutin.png':'assets/'+id+'-cutin.png';
+      const src=artUrl(id);
       const img=document.createElement('img');img.src=src;img.alt=heroNames[id];img.loading='lazy';
       const labelEl=document.createElement('span');labelEl.textContent=heroNames[id];
       card.append(img,labelEl);
@@ -1728,7 +1773,7 @@
     slot=roster.indexOf(id);selectedCharacter=id;
     title.dataset.character=selectedCharacter;
     const def=academy[selectedCharacter];
-    title.querySelector('.title-art').style.backgroundImage=def?'linear-gradient(90deg,#060f20ed,transparent 73%),url(assets/'+selectedCharacter+'-cutin.png)':'';
+    title.querySelector('.title-art').style.backgroundImage=def?'linear-gradient(90deg,#060f20ed,transparent 73%),url('+artUrl(selectedCharacter)+')':'';
     title.querySelector('.title-number').textContent=def?String(slot+1).padStart(2,'0')+' / '+def[1]:['01 / EINSTEIN','02 / CURIE','03 / TURING'][slot];
     title.querySelector('.title-description').innerHTML=(def?def[0]:heroNames[selectedCharacter])+'<br>'+heroQuote(selectedCharacter);
     by('start-game').textContent='테스트';if(window.battle3D)window.battle3D.selectCharacter(selectedCharacter);updateSkills();};
@@ -1909,8 +1954,7 @@
         const avatar=document.createElement('span'),info=document.createElement('div');
         avatar.className='seat-avatar';
         avatar.setAttribute('aria-label','플레이어');
-        const artId=m.character==='einstein'?'einstein-cover':m.character==='curie'?'marie-curie-cutin':m.character+'-cutin';
-        if(roster.includes(m.character))avatar.style.backgroundImage='url(assets/'+artId+'.png)';
+        if(roster.includes(m.character))avatar.style.backgroundImage='url('+artUrl(m.character)+')';
         const name=document.createElement('strong'),detail=document.createElement('small');
         name.textContent=(m.id===host.id?'★ ':'')+(m.name||'플레이어')+(m.id===myId?' (나)':'');
         detail.textContent=(heroNames[m.character]||'')+(prepared(m,host)?' · ✓ 레디':' · 대기');
@@ -2016,15 +2060,16 @@
     net.on('move',p=>{
       if(!onlineMode||ended)return;
       const u=units.find(x=>x.id===p.id);if(!u||(u.isPlayer&&!spectating))return;
-      u.sampleAt=elapsed;u.tx=p.x;u.ty=p.y;u.vx=p.vx;u.vy=p.vy;u.dx=p.dx;u.dy=p.dy;
+      sampleRemote(u,p.x,p.y,p.vx,p.vy);u.dx=p.dx;u.dy=p.dy;
     });
     net.on('action',p=>{
       if(!onlineMode||ended)return;
       const u=units.find(x=>x.id===p.id);if(!u||(u.isPlayer&&!spectating))return;
-      if(p.x!=null){u.x=u.tx=p.x;u.y=u.ty=p.y;}
+      if(p.x!=null){u.x=u.tx=p.x;u.y=u.ty=p.y;u.sampleAt=elapsed;}
       if(p.dx!=null){u.dx=p.dx;u.dy=p.dy;}
       if(p.swapX!=null&&u.golem){u.golem.x=p.swapX;u.golem.y=p.swapY;}
       if(p.code==='Numpad7'){if(!u.stun)fire(u);}else performAction(u,p.code,true);
+      if(p.x!=null&&Math.hypot(u.x-p.x,u.y-p.y)>45)u.vx=u.vy=0;
     });
     net.on('hit',p=>{
       if(!onlineMode||ended||net.state.isHost)return;
@@ -2058,7 +2103,7 @@
             performAction(u,cast.code,true);
             u.tx=x;u.ty=y;
           }
-          u.sampleAt=elapsed;u.vx=(x-u.tx)*8;u.vy=(y-u.ty)*8;u.tx=x;u.ty=y;u.dx=dx;u.dy=dy;
+          sampleRemote(u,x,y,(x-u.tx)*8,(y-u.ty)*8);u.dx=dx;u.dy=dy;
           if(shots>(u.shots||0)){u.shots=shots;fire(u);}
         }
         for(const state of p.states){
@@ -2103,7 +2148,7 @@
     ctx.fillStyle=selectedCharacter==='curie'?'#20451d':'#007883';ctx.fillRect(0,0,W,H);
     const isTuring=selectedCharacter==='turing';
     const def=academy[selectedCharacter];
-    const cutArt=def?loadCutin(selectedCharacter):isTuring?turingArt:selectedCharacter==='curie'?curieArt:art;
+    const cutArt=loadCutin(selectedCharacter);
     if(preparedArt.get(selectedCharacter)||cutArt.naturalWidth){
       const z=motionOn.checked?1+t*.12:1;
       ctx.drawImage(preparedArt.get(selectedCharacter)||cutArt,740*(1-z),def||isTuring?15+260*(1-z):66,960*z,540*z);
@@ -2132,6 +2177,6 @@
       for(const h of hits)h.t+=dt;for(const e of explosions)e.t+=dt;explosions=explosions.filter(e=>e.t<(e.ultimate?1.8:.75));
       hits=hits.filter(h=>h.t<.52);
     }
-    if(!ended&&title.classList.contains('closed')){draw();feedback();if(intro)cutIn();}applyTouchPrefs();requestAnimationFrame(loop);}reset();requestAnimationFrame(loop);
+    if(!ended&&title.classList.contains('closed')){draw();feedback();if(intro)cutIn();}applyTouchPrefs(false);requestAnimationFrame(loop);}reset();requestAnimationFrame(loop);
 })();
 

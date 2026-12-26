@@ -33,10 +33,46 @@ window.createFinales=function(ctx){
     ctx.beginPath();ctx.ellipse(x,y,r,h,a,start,end);
     ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke();
   }
+  // Rasterize reusable light and smoke gradients once, outside the combat loop.
+  const smoke=[
+    ['#7d5338cc','#382824aa','#1a121000'],
+    ['#5e3422e0','#291a16cc','#120b0900'],
+    ['#8a4522d6','#361e18cc','#120b0900'],
+    ['#fff4d9dd','#ff7722cc','#ff440000'],
+    ['#693521e6','#261614dd','#0f080700'],
+    ['#ffcf77ee','#ff5c14d8','#801a0000'],
+    ['#fffff2f2','#ffaa44cc','#ff660000'],
+  ];
+  const textures=new Map();
+  function texture(key,colors,stop,offset=false){
+    let tile=textures.get(key);
+    if(tile)return tile;
+    tile=document.createElement('canvas');
+    tile.width=tile.height=128;
+    const out=tile.getContext('2d');
+    const g=offset?out.createRadialGradient(52.48,49.92,3.84,64,64,64):out.createRadialGradient(64,64,0,64,64,64);
+    g.addColorStop(0,colors[0]);g.addColorStop(stop,colors[1]);g.addColorStop(1,colors[2]);
+    out.fillStyle=g;out.fillRect(0,0,128,128);
+    textures.set(key,tile);
+    return tile;
+  }
+  function light(c,stop){
+    const key=c+':'+stop;
+    return textures.get(key)||texture(key,['#fff',c,c+'00'],stop);
+  }
+  function warm(id){
+    for(const c of palettes[id]||[])light(c,.13);
+    if(id==='oppenheimer')smoke.forEach((colors,i)=>texture(i,colors,.52,true));
+  }
+  function puff(x,y,r,i){
+    const tile=textures.get(i)||texture(i,smoke[i],.52,true);
+    ctx.drawImage(tile,x-r,y-r,2*r,2*r);
+  }
   function flare(x,y,r,c){
-    const g=ctx.createRadialGradient(x,y,0,x,y,r);
-    g.addColorStop(0,'#fff');g.addColorStop(.13,c);g.addColorStop(1,c+'00');
-    ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);
+    ctx.drawImage(light(c,.13),x-r,y-r,2*r,2*r);
+  }
+  function glow(x,y,r,c){
+    ctx.drawImage(light(c,.26),x-r,y-r,2*r,2*r);
   }
   function star(x,y,r,c){
     stroke([[x-r,y],[x-r*.1,y-r*.13],[x,y-r*1.45],[x+r*.1,y-r*.13],[x+r,y],[x+r*.1,y+r*.13],[x,y+r*1.45],[x-r*.1,y+r*.13]],c,1,true);
@@ -360,19 +396,13 @@ window.createFinales=function(ctx){
             ctx.fillStyle=`rgba(255,250,240,${Math.pow(1-ft/.32,1.6)})`;ctx.fillRect(0,0,960,600);
             ctx.restore();
           }
-          // Helper for soft volumetric smoke/fire puff
-          const puff=(x,y,r,c0,c1,c2)=>{
-            const g=ctx.createRadialGradient(x-r*.18,y-r*.22,r*.06,x,y,r);
-            g.addColorStop(0,c0);g.addColorStop(.52,c1);g.addColorStop(1,c2);
-            ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill();
-          };
           ctx.save();ctx.globalAlpha*=cloudAlpha;
           // 1) Ground Mach-stem dust skirt
           const dustR=215*(.25+.75*sat(ft/.75));
           ctx.save();ctx.scale(1,.36);
           for(let i=0;i<14;i++){
             const a=i*tau/14+ft*.25,px=Math.cos(a)*dustR*.78,py=Math.sin(a)*dustR*.55;
-            puff(px,py,52+14*(i%3),'#7d5338cc','#382824aa','#1a121000');
+            puff(px,py,52+14*(i%3),0);
           }
           ctx.restore();
           // 2) Rising volumetric stem column (dark outer smoke + incandescent inner core)
@@ -380,9 +410,9 @@ window.createFinales=function(ctx){
           for(let i=0;i<10;i++){
             const f=i/9,y=-f*stemH,w=26+36*(1-f)*(1-f)+14*f*f;
             const sw=Math.sin(i*1.9+ft*2.4)*9;
-            puff(sw-10,y,w*1.12,'#5e3422e0','#291a16cc','#120b0900');
-            puff(sw+10,y,w*1.05,'#8a4522d6','#361e18cc','#120b0900');
-            puff(sw,y,w*.78,'#fff4d9dd','#ff7722cc','#ff440000');
+            puff(sw-10,y,w*1.12,1);
+            puff(sw+10,y,w*1.05,2);
+            puff(sw,y,w*.78,3);
           }
           // 3) Wilson condensation vapor rings wrapping the stem
           for(const [hf,rr] of [[.38,98],[.62,132]]){
@@ -399,17 +429,17 @@ window.createFinales=function(ctx){
           // Shadow underbelly skirt
           for(let i=0;i<14;i++){
             const a=i*tau/14,px=Math.cos(a)*capW*.76,py=capY+20+Math.sin(a)*capH*.26;
-            puff(px,py,38+12*(i%3),'#693521e6','#261614dd','#0f080700');
+            puff(px,py,38+12*(i%3),4);
           }
           // Mid incandescent fire billows
           for(let i=0;i<12;i++){
             const a=i*tau/12+.2,px=Math.cos(a)*capW*.62,py=capY-4+Math.sin(a)*capH*.32;
-            puff(px,py,46+14*(i%2),'#ffcf77ee','#ff5c14d8','#801a0000');
+            puff(px,py,46+14*(i%2),5);
           }
           // Top blinding dome crest
           for(let i=0;i<9;i++){
             const f=(i-4)/4,px=f*capW*.56,py=capY-capH*.34+f*f*22;
-            puff(px,py,48-Math.abs(f)*14,'#fffff2f2','#ffaa44cc','#ff660000');
+            puff(px,py,48-Math.abs(f)*14,6);
           }
           // 5) Rising hot ash & embers
           for(let i=0;i<24;i++){
@@ -425,5 +455,5 @@ window.createFinales=function(ctx){
       ctx.restore();
     }
   }
-  return {begin,render,tick,palettes,reset(){live.length=0;}};
+  return {begin,render,tick,palettes,warm,glow,reset(){live.length=0;}};
 };

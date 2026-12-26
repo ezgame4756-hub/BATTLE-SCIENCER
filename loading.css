@@ -1,0 +1,31 @@
+#boot {
+  position:fixed; inset:0; z-index:10000; display:flex; overflow:auto;
+  background:radial-gradient(ellipse at 50% 25%,#14304a,transparent 68%),#050c17;
+  color:#dbe7f1; font:500 clamp(14px,1.85vh,18px)/1.72 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  padding: max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  transition:opacity .28s; touch-action:pan-y; overscroll-behavior:contain;
+}
+#boot.leaving {opacity:0}
+.boot-layout {margin:auto;width:min(100%,100vh,1050px);flex:none}
+#boot img {width:100%;height:auto;display:block;mask-image:linear-gradient(transparent,#000 7%,#000 90%,transparent),linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect}
+.boot-info {width:min(100%,78ch);margin:auto}
+#boot p {margin:.8em 0;word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty}
+#boot strong {color:#7ef3f7;font-weight:800}
+#boot p+p strong {color:#ffda77}
+.boot-meter {margin-top:1.5em;background:#23394c;box-shadow:0 0 14px #40ecff22}
+#boot progress {appearance:none;width:100%;height:5px;display:block;border:0;background:transparent;accent-color:#65f9ff}
+#boot progress::-webkit-progress-bar {background:transparent}
+#boot progress::-webkit-progress-value {background:linear-gradient(90deg,#127fab,#71ffff);transition:width .18s}
+#boot progress::-moz-progress-bar {background:#71ffff}
+.boot-controls {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:1em;color:#9fdce7;font-size:.91em}
+#boot button {display:flex;gap:1.4em;align-items:center;justify-content:center;white-space:nowrap;min-height:44px;border:0;padding:.65em 1.55em;background:#ffda65;color:#0b1930;border-radius:6px;font:800 1.08em/1.2 "Malgun Gothic",sans-serif;cursor:pointer}
+#boot button span {font-size:1.55em;line-height:.7}
+#boot button:disabled {color:#94b5c8;background:#152a40;cursor:wait}
+#boot button:enabled:hover {background:#ffe59a}
+@media (min-aspect-ratio: 3/2) and (max-height:680px), (min-aspect-ratio: 2/1) {
+  .boot-layout {width:min(100%,1520px);display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:3vw}
+  #boot {font-size:clamp(12px,1.6vw,17px);line-height:1.55}
+  #boot p {margin:.6em 0}
+  .boot-meter,.boot-controls {margin-top:.8em}
+}
+@media (prefers-reduced-motion:reduce){#boot {transition:none}}

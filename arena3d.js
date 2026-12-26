@@ -16,27 +16,49 @@ try {
   const sun=new THREE.DirectionalLight('#fff1da',2.7);sun.position.set(-8,18,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:.1,far:50});scene.add(sun);
   const mat=(color,roughness=.86,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
   const floor=mat('#726d67'),edge=mat('#3c5158'),wood=mat('#826d5d'),lightStone=mat('#a4a7a1'),darkStone=mat('#465760'),gold=mat('#d3a84d',.5,.25),aqua=mat('#52e2e8',.38,.18);
-  function box(w,h,d,material,x,y,z,shadow=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m;}
+  // Batch static arena pieces by material and shadow policy.
+  const batches=new Map();
+  function box(w,h,d,material,x,y,z,shadow=true,yaw=0,tint=1){
+    const key=material.id+':'+shadow;
+    if(!batches.has(key))batches.set(key,{material,shadow,items:[]});
+    const matrix=new THREE.Matrix4().makeRotationY(yaw);
+    matrix.scale(new THREE.Vector3(w,h,d)).setPosition(x,y,z);
+    batches.get(key).items.push({matrix,tint});
+  }
   // Floating arena: one unit corresponds to 50 simulation pixels.
   box(19.7,.85,12.45,edge,0,-.62,0);box(19.2,.28,12,floor,0,-.08,0);
   box(19.6,.18,.18,lightStone,0,.12,-6.05);box(19.6,.18,.18,lightStone,0,.12,6.05);
   box(.18,.18,12.1,lightStone,-9.7,.12,0);box(.18,.18,12.1,lightStone,9.7,.12,0);
   // Floor plates with low contrast keep players and attacks easy to see.
-  for(let x=-8;x<=8;x+=2)for(let z=-5;z<=5;z+=2){const tile=box(1.97,.025,1.97,((x+z)/2)%2?floor:wood,x,.072,z,false);tile.material=tile.material.clone();tile.material.color.multiplyScalar(.92+((x*x+z*z)%5)*.018);}
+  for(let x=-8;x<=8;x+=2)for(let z=-5;z<=5;z+=2)box(1.97,.025,1.97,((x+z)/2)%2?floor:wood,x,.072,z,false,0,.92+((x*x+z*z)%5)*.018);
   // A concentric science emblem at the center of the arena.
   for(const radius of [1.2,2.0,2.65]){const ring=new THREE.Mesh(new THREE.RingGeometry(radius,radius+.035,64),gold);ring.rotation.x=-Math.PI/2;ring.position.y=.095;scene.add(ring);}
-  for(let i=0;i<8;i++){const line=box(.035,.012,3.8,gold,0,.099,0,false);line.rotation.y=i*Math.PI/8;}
+  for(let i=0;i<8;i++)box(.035,.012,3.8,gold,0,.099,0,false,i*Math.PI/8);
   // Rails, corner pillars and distant floating fragments establish depth.
   for(const x of [-9.1,9.1])for(const z of [-5.5,5.5]){box(.55,.8,.55,darkStone,x,.45,z);box(.7,.12,.7,lightStone,x,.9,z);}
   for(let x=-8;x<=8;x+=4){box(.2,.7,.2,darkStone,x,.43,-5.8);box(.2,.7,.2,darkStone,x,.43,5.8);}
   box(17,.12,.16,darkStone,0,.79,-5.8);box(17,.12,.16,darkStone,0,.79,5.8);
   const rocks=[];for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(.55+(i%3)*.3,0),mat(i%2?'#8aa9b3':'#688d9b'));m.position.set((i-4)*3.8,-3-(i%3)*.7,-13-(i%2)*4);m.rotation.set(i,.4*i,.2*i);scene.add(m);rocks.push(m);}
-  const wallMeshes=[];
   const wallData=[{x:350,y:130,w:42,h:155},{x:568,y:315,w:42,h:155},{x:455,y:255,w:50,h:90}];
-  for(const w of wallData){const x=(w.x+w.w/2-480)*.02,z=(w.y+w.h/2-300)*.02;wallMeshes.push(box(w.w*.02,1.0,w.h*.02,darkStone,x,.58,z));box(w.w*.02+.10,.12,w.h*.02+.1,lightStone,x,1.14,z);}
+  for(const w of wallData){const x=(w.x+w.w/2-480)*.02,z=(w.y+w.h/2-300)*.02;box(w.w*.02,1.0,w.h*.02,darkStone,x,.58,z);box(w.w*.02+.10,.12,w.h*.02+.1,lightStone,x,1.14,z);}
   const playerGroup=new THREE.Group();scene.add(playerGroup);
   const selection=new THREE.Mesh(new THREE.RingGeometry(.40,.46,48),new THREE.MeshBasicMaterial({color:'#68f5ff',side:THREE.DoubleSide}));selection.rotation.x=-Math.PI/2;selection.position.y=.105;playerGroup.add(selection);
   const fallback=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.75,4,8),aqua);fallback.position.y=.65;playerGroup.add(fallback);
+  const projected=new THREE.Vector3();
+  let shadowTick=-1,shadowPlayer=null;
+  renderer.shadowMap.autoUpdate=false;
+  const block=new THREE.BoxGeometry();
+  for(const {material,shadow,items} of batches.values()){
+    const mesh=new THREE.InstancedMesh(block,material,items.length);
+    const shaded=items.some(item=>item.tint!==1);
+    items.forEach(({matrix,tint},i)=>{
+      mesh.setMatrixAt(i,matrix);
+      if(shaded)mesh.setColorAt(i,new THREE.Color(tint,tint,tint));
+    });
+    mesh.castShadow=shadow;mesh.receiveShadow=true;
+    scene.add(mesh);
+  }
+  batches.clear();
   const bones={};let model=null,einstein=null,mixer=null,clips={},einsteinAnimations=[],current=null,previousElapsed=0;
   const previewModels={},extras=new Map();
   function addPreview(name,gltf){
@@ -62,12 +84,16 @@ try {
     const light=new THREE.DirectionalLight(0xffecd4,2.5);light.position.set(3,5,4);
     preview.add(light,new THREE.HemisphereLight(0xe4ffff,0x9daadd,2));
     const status=document.getElementById('model-status');
-    const output=new THREE.WebGLRenderer({canvas:portrait,alpha:true,antialias:true});
-    output.setClearColor(0,0);
+    const detail=portrait.closest('.roster');
+    let output;
 
     function pose(t){
       requestAnimationFrame(pose);
-      if(!document.getElementById('book').open||document.getElementById('manual').hidden||document.getElementById('hero').hidden)return;
+      if(!document.getElementById('book').open||document.getElementById('manual').hidden||detail.hidden||document.getElementById('hero').hidden)return;
+      if(!output){
+        output=new THREE.WebGLRenderer({canvas:portrait,alpha:true,antialias:true});
+        output.setClearColor(0,0);
+      }
       const name=document.getElementById('stage').dataset.character||'einstein';
       const entry=previewModels[name];
       if(!entry){
@@ -103,11 +129,25 @@ try {
     else extras.set(id,actor);
     if(window.battle3D.character===id)window.battle3D.selectCharacter(id);
   }
-  loadModel('einstein-slim').then(g=>registerModel('einstein',g)).catch(e=>onFailure('einstein',e));
-  loadModel('marie-curie-prototype').then(g=>registerModel('curie',g)).catch(e=>onFailure('curie',e));
-  for(const id of Object.keys(window.academy)){
-    loadModel(id).then(g=>registerModel(id,g)).catch(e=>onFailure(id,e));
+  // Give the initial fighter priority over the rest of the roster.
+  async function loadFighter(id,file=id){
+    try{registerModel(id,await loadModel(file));return true;}
+    catch(error){onFailure(id,error);return false;}
   }
+  async function loadRoster(){
+    const ready=await loadFighter('einstein','einstein-slim');
+    window.finishBootModel?.(ready);
+    const queue=['curie',...Object.keys(window.academy)];
+    async function worker(){
+      while(queue.length){
+        const id=queue.shift();
+        await loadFighter(id,id==='curie'?'marie-curie-prototype':id);
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+    }
+    await Promise.all([worker(),worker()]);
+  }
+  loadRoster();
   const enemyGroup=new THREE.Group();scene.add(enemyGroup);
   function enemyPart(geom,material,x,y,z){const mesh=new THREE.Mesh(geom,material);mesh.position.set(x,y,z);mesh.castShadow=true;enemyGroup.add(mesh);return mesh;}
   const red=mat('#b04b54'),cream=mat('#f0b492'),enemyDark=mat('#3b343d');
@@ -318,7 +358,7 @@ try {
     if(!next)return;
     next.visible=true;model=next;current=null;clips={};for(const key of Object.keys(bones))delete bones[key];model.traverse(o=>{if(o.isBone)bones[o.name.replace('.','')]=o});mixer=new THREE.AnimationMixer(model);
     const animations=window.academy[name]||name==='turing'?[]:name==='curie'?curieAnimations:einsteinAnimations;for(const clip of animations)clips[clip.name]=mixer.clipAction(clip);
-  },setTarget(target){targetRing.visible=Boolean(target);},project(u){const v=new THREE.Vector3((u.x-480)*.02,u.height??1.9,(u.y-300)*.02).project(camera);return {x:(v.x+1)*480,y:(1-v.y)*300};},render(state){
+  },setTarget(target){targetRing.visible=Boolean(target);},project(u){const v=projected.set((u.x-480)*.02,u.height??1.9,(u.y-300)*.02).project(camera);return {x:(v.x+1)*480,y:(1-v.y)*300};},render(state){
     const {player,enemy,units,bullets,fields,gases,punch,punches,elapsed,onlineMode}=state;
     const dt=THREE.MathUtils.clamp(elapsed-previousElapsed,0,.05);
     drawRobots(units,elapsed,dt);drawCompanions(units,elapsed);
@@ -424,8 +464,12 @@ try {
     camera.lookAt(focus.x,charge*.85,focus.z);
     camera.zoom=1+charge*.94+kick*.13;
     camera.updateProjectionMatrix();
-    renderer.shadowMap.autoUpdate=!onlineMode||units.length<=2;
-    if(!renderer.shadowMap.autoUpdate&&Math.floor(elapsed*20)!==Math.floor((elapsed-dt)*20))renderer.shadowMap.needsUpdate=true;
+    // Shadow depth maps depend on the light and actors, not cut-in camera motion.
+    const tick=Math.floor(elapsed*(onlineMode&&units.length>2?20:30));
+    if(shadowTick!==tick||shadowPlayer!==player){
+      renderer.shadowMap.needsUpdate=true;
+      shadowTick=tick;shadowPlayer=player;
+    }
     renderer.render(scene,camera);
   }};
-} catch(error) {document.getElementById('model-status').textContent='WebGL 3D를 시작할 수 없어요. 브라우저 하드웨어 가속을 확인해 주세요.';console.warn('3D view unavailable; using 2D fallback.',error);}
+} catch(error) {window.finishBootModel?.(false);document.getElementById('model-status').textContent='WebGL 3D를 시작할 수 없어요. 브라우저 하드웨어 가속을 확인해 주세요.';console.warn('3D view unavailable; using 2D fallback.',error);}
