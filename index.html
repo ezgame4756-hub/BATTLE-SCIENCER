@@ -18,7 +18,7 @@
   <title>배틀 싸이언서 | 과학자 대전</title>
   <link rel="preload" as="image" href="assets/og-banner.webp" fetchpriority="high">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="style.css?v=41">
+  <link rel="stylesheet" href="style.css?v=46">
   <link rel="stylesheet" href="loading.css">
   <link id="game-fonts" onerror="this.dataset.failed=1" rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Nanum+Brush+Script&amp;family=Space+Grotesk:wght@400;500;600;700&amp;display=swap">
   <link rel="preload" as="image" href="assets/einstein-cover.webp">
@@ -46,8 +46,8 @@
 <button id="prev" aria-label="이전 캐릭터"></button>
 <div id="hero"><canvas id="portrait" width="630" height="720" hidden></canvas><span id="model-status" role="status">3D 모델 불러오는 중…</span></div>
 <button id="next" aria-label="다음 캐릭터"></button>
-</div><div><small id="category"></small><h2 id="heroName" aria-live="polite"></h2>
-<div id="details">
+</div><div><button type="button" id="linkToggle" aria-controls="linkGuide">팀 연계</button><small id="category"></small><h2 id="heroName" aria-live="polite"></h2>
+<div id="linkGuide" hidden></div><div id="details">
 <p><b>7　광양자</b><br>피해 28의 광자를 연사해. 벽에 막히고 명중마다 에너지가 10% 차올라.</p>
 <p><b>8　특수 상대성 이론</b><br>4초 동안 이속 +22%, 탄속 +28%, 발사 간격 −22%, 피해 +30%. 재사용 12초.</p>
 <p><b>9　공간 왜곡</b><br>3초간 설치한 영역에서 적 이동·탄환이 45% 느려지고 이동기가 금지돼. 재사용 14초.</p>
@@ -83,7 +83,7 @@
     <div class="team-box blue"><h3>블루 팀</h3><ul id="team0"></ul></div>
     <div class="team-box red"><h3>레드 팀</h3><ul id="team1"></ul></div>
   </div>
-  <div class="room-options"><label>내 캐릭터 <select id="roomHero" disabled></select></label><span id="readyCount" aria-live="polite"></span></div>
+  <div class="room-options"><button type="button" id="roomHero" disabled><img alt="" width="54" height="42"><span>내 캐릭터<strong></strong></span><b>캐릭터 변경 ›</b></button><span id="readyCount" aria-live="polite"></span></div>
   <div class="room-actions"><button type="button" id="readyMatch">레디</button><button type="button" id="switchTeam">팀 변경</button><button type="button" id="startMatch" disabled>방장만 시작 가능</button></div>
 </div>
 <output id="lobbyNotice" aria-live="polite"></output></section></dialog>
@@ -146,7 +146,7 @@
       <button type="button" class="touch-btn atk" data-code="Numpad7">공격</button>
     </div>
   </div>
-  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=38"></script><script src="battle-effects.js?v=38"></script><script src="finales.js?v=38"></script><script src="battle-audio.js?v=38"></script><script src="game.js?v=38"></script>
+  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=45"></script><script src="battle-effects.js?v=38"></script><script src="finales.js?v=38"></script><script src="battle-audio.js?v=38"></script><script src="game.js?v=46"></script>
   <script src="loading.js?v=36" onerror="document.getElementById('boot').remove();document.getElementById('title-screen').inert=false"></script>
   <script>
     const viewer=document.createElement('script');
