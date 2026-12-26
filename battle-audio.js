@@ -15,6 +15,11 @@ window.createBattleAudio=function(){
     mendeleev:['card:1.38 spark:1.15','phase:1.45 rise:1.25','crush:1.22 spark:1.55','meteor:1.18 storm:1.1'],
     heisenberg:['slash:1.52','phase:1.68','phase:1.12 rise:1.5','slash:1.6 phase:1.4'],
     pasteur:['spark:1.48 spray:.9','rise:1.35 card:1.1','cloud:1.25 rise:1.1','rise:1.05 atom:1.2'],
+    faraday:['crush:1.2 storm:1.6','servo:1.2','storm:.72','storm:.64 crush:.86'],
+    lovelace:['card:1.4','servo:1.7','phase:1.25','card:.7 rise:1.25'],
+    alhazen:['spark:1.6','atom:1.6','card:1.2','beam:1.4 spark:.8'],
+    mendel:['spray:1.65','cloud:1.8','phase:.86','beast:1.3 cloud:1.1'],
+    jang:['atom:1.35','servo:.8','card:1.55','atom:.73 rise:.8'],
     oppenheimer:['hit:1.18 spark:.9','card:1.22 crush:1.4','void:1.1 crush:1.2','crush:.62']
   };
   const samples=new Map(),last=new Map(),pool=[];

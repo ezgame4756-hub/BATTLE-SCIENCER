@@ -276,6 +276,16 @@ try {
         if(parts.Neutrons)parts.Neutrons.rotation.y=t*(u.fission?4.5:1.6);
         if(parts.Shoulder1)parts.Shoulder1.rotation.x=-walking*.2-cast*(u.skill===3?2.1:1.3);
       }
+      if(u.character==='faraday'){
+        parts.Jacket.rotation.y=cast*.62;
+        parts.Shoulder1.rotation.x=-walking*.55-1.64*cast;
+        parts['Shoulder-1'].rotation.x=.25*cast;
+      }
+      if(['lovelace','alhazen','mendel','jang'].includes(u.character)){
+        parts['Shoulder-1'].rotation.x=-.1*Math.sin(t*2)-cast*(u.skill===3?1.22:.55);
+        parts['Elbow-1'].rotation.z=cast*.42;
+        parts.Jacket.rotation.y=-cast*.32;
+      }
       if(u.character==='galileo')parts['Shoulder-1'].rotation.x=-.14-Math.min(.65,cast);
     }
   }

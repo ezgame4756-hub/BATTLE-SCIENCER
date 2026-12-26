@@ -5,16 +5,18 @@ window.createFinales=function(ctx){
     einstein:['#b34cff','#ff9efa'],curie:['#9cff32','#f2ff99'],turing:['#ff309a','#ffcb67'],
     bohr:['#35dfff','#ffcc4b'],newton:['#ff721d','#ffe782'],darwin:['#96ff42','#ff9334'],
     hawking:['#9b50ff','#ff993d'],tesla:['#16eaff','#b9fcff'],schrodinger:['#ff54cb','#7d58ff'],archimedes:[window.academy.archimedes[3],'#ffe2ae'],galileo:['#ffbf26','#fff1a6'],mendeleev:['#0fd68a','#e8eff5'],
+    faraday:['#548aff','#ffad65'],lovelace:['#ff7da6','#ffdc90'],alhazen:['#fff5cf','#46ffe8'],
+    mendel:['#c8fa48','#ffea90'],jang:['#a5acff','#ffd478'],
     heisenberg:['#b84dff','#f2f2ff'],pasteur:['#34f5c5','#f0fffb'],oppenheimer:['#ff6a1a','#fff7eb']
   };
   const durations={einstein:.82,curie:1.95,turing:6.55,bohr:3.4,newton:1.52,darwin:6,
     hawking:3.7,tesla:3.35,schrodinger:5,archimedes:1.45,galileo:2.46,mendeleev:2.6,
-    heisenberg:1.2,pasteur:2.2,oppenheimer:2.5};
+    heisenberg:1.2,pasteur:2.2,oppenheimer:2.5,faraday:3.6,lovelace:1.55,alhazen:.95,mendel:2.3,jang:2.3};
   const sat=x=>Math.max(0,Math.min(1,x));
   function begin(u,fields){
     const id=u.character;
     const target=fields.find(f=>f.u===u&&f.life===f.duration&&
-      (f.kind==='trinity'||f.kind==='periodic'||f.kind==='lever'||f.kind==='hole'||f.kind==='apple'||f.kind==='meteor'||(f.kind==='orbit'&&!f.follow)));
+      (f.generator||f.giant||f.bell||f.kind==='trinity'||f.kind==='periodic'||f.kind==='lever'||f.kind==='hole'||f.kind==='apple'||f.kind==='meteor'||(f.kind==='orbit'&&!f.follow)));
     const point=id==='turing'?u.golem:target||(['darwin','tesla','schrodinger'].includes(id)?u:{x:u.x,y:u.y});
     live.push({id,u,point,t:0,end:durations[id],dir:u.punch&&{dx:u.punch.dx,dy:u.punch.dy}});
   }
@@ -379,6 +381,38 @@ window.createFinales=function(ctx){
           ctx.fillStyle=og;ctx.beginPath();ctx.arc(ox,oy,or,0,tau);ctx.fill();
         }
         ctx.restore();
+      }else if(id==='faraday'){
+        for(let j=0;j<8;j++){
+          const a=t*6+j*tau/8;
+          ellipse(0,-j*10,164,94,h,3,0,a,a+4);
+          if(j%2===0)lightning(0,-40,165*Math.cos(a),94*Math.sin(a),t,c);
+        }
+        impact(t-3,c,200);
+      }else if(id==='lovelace'){
+        for(let i=0;i<3;i++){
+          ctx.save();ctx.translate((i-1)*70,-65+18*Math.sin(t*5+i));ctx.rotate((i-1)*.24);
+          ctx.fillStyle='#621835';ctx.fillRect(-27,-39,54,78);
+          ctx.strokeStyle=h;ctx.strokeRect(-27,-39,54,78);
+          for(let j=0;j<12;j++)star(-14+j%3*14,-24+16*Math.floor(j/3),4,j%2?c:h);
+          impact(t-i*.35,h,65);ctx.restore();
+        }
+      }else if(id==='alhazen'){
+        for(let i=0;i<7;i++)ellipse(0,0,40+90*t,16+55*t,['#ff6363','#ffa954','#fffe91','#68ff85','#63eaff','#719aff','#d692ff'][i],3,i*.45+t);
+        flare(0,0,62,h);
+      }else if(id==='mendel'){
+        for(let i=0;i<20;i++){
+          const y=-i*9*sat(t*2),x=45*Math.cos(t*4+i*.45);
+          stroke([[x,y],[-x,y]],h,2);
+          flare(x,y,17,c);flare(-x,y,15,h);
+        }
+        impact(t-.35,c,195);
+      }else if(id==='jang'){
+        for(let i=0;i<3;i++){
+          ellipse(0,-42,112,47,h,3,t+i);
+          impact(t-.5-i*.56,c,103+52*i);
+        }
+        stroke([[-38,-22],[-24,-40],[-17,-80],[0,-92],[17,-80],[24,-40],[38,-22],[-38,-22]],h,5);
+        star(0,-18,14,c);
       }else if(id==='oppenheimer'){
         if(t<1.2){
           const p=t/1.2;

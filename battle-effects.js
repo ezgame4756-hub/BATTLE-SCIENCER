@@ -78,6 +78,11 @@ window.createSkillEffects = function(ctx) {
             path([[0,-16],[34,0],[0,16]],'#fff',2.5);path([[4,-12],[26,0],[4,12]],color,3);break;
           case 'pasteur':
             ring(0,0,10,10,color,2.5);star(0,0,10,'#fff');break;
+          case 'faraday':bolt(-12,-8,44,0,color,t);break;
+          case 'lovelace':poly(16,0,14,4,t*4,color,3);break;
+          case 'alhazen':star(20,0,22,color);break;
+          case 'mendel':for(let j=0;j<3;j++)ring(12*j,0,6,6,color,3);break;
+          case 'jang':ring(18,0,15,8,color,3,t*4);break;
           case 'oppenheimer':
             ring(0,0,8,8,'#fff',2.5);ring(0,0,14,14,color,2);break;
         }
@@ -155,6 +160,15 @@ window.createSkillEffects = function(ctx) {
             if(k===1)ctx.rotate(Math.PI);
             path([[-14,-6],[0,0],[-14,6]],color,3);
             poly(-21,0,4+i%4,5,a+t,'#ffe2a8',1.5);ctx.restore();
+          }break;
+        case 'faraday':case 'lovelace':case 'alhazen':case 'mendel':case 'jang':
+          for(let j=0;j<6;j++){
+            const a=t*4+j*tau/6,x=r*Math.cos(a),y=.65*r*Math.sin(a);
+            if(id==='faraday')bolt(0,0,x,y,color,t);
+            if(id==='lovelace')poly(x,y,11,4,a,color,2);
+            if(id==='alhazen')star(x,y,12,color);
+            if(id==='mendel')ring(x,y,7,17,color,4,a);
+            if(id==='jang')ring(0,0,r,r*.45,color,1.5,a);
           }break;
         case 'archimedes':
           if(k===1){

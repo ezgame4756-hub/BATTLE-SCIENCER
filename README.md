@@ -15,7 +15,7 @@ PC와 모바일 브라우저에서 바로 실행할 수 있으며, Vercel 정적
 ├─ index.html              # 메인 진입 HTML, PWA/OG 메타, 모달/터치 UI 마크업
 ├─ style.css               # 타이틀, 선택창, 온라인 로비, 결과창, 모바일 반응형 스타일
 ├─ game.js                 # 전투 시뮬레이션, AI, 상태 배지, 입력(키보드/터치), HUD
-├─ academy.js              # 15인 과학자 메타데이터(이름, 컬러, 대사, 스킬 설명/쿨타임)
+├─ academy.js              # 20인 과학자 메타데이터(이름, 컬러, 대사, 스킬 설명/쿨타임)
 ├─ arena3d.js              # Three.js 실시간 3D 경기장, GLB 모델 로더, 관절 애니메이션
 ├─ arena3d.offline.js      # file:// 오프라인 단독 실행용 번들 (npm run offline 생성)
 ├─ battle-effects.js       # 평타/스킬 2D 월드 오버레이 이펙트
