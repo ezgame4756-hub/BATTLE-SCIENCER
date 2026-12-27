@@ -4,6 +4,10 @@
   const ui = Object.fromEntries(['hp','hpbar','energy','energybar','basic','buff','field','ultimate','overlay','result','result-detail'].map(id => [id, document.getElementById(id)]));
   const mobileRender=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||matchMedia('(pointer: coarse)').matches;
   const W = canvas.width, H = canvas.height, keys = new Set();
+  // Keep game coordinates fixed while reducing the iPhone HUD's pixel workload.
+  const iphone=/iPhone|iPod/i.test(navigator.userAgent);
+  if(iphone){canvas.width=Math.round(W*.75);canvas.height=Math.round(H*.75);ctx.scale(.75,.75);}
+
   const fighterArt = new Image();
   // Only the 2D fallback needs sprites. Fetch frames on first use, not on page load.
   const motionFrames=new Map(),frameCounts={idle:4,run:6,photon:4,punch:5};
@@ -1819,7 +1823,7 @@
     for(const gas of gases){
       const lifeFade=Math.min(1,gas.age*6,(2-gas.age)*3);
       ctx.save();ctx.beginPath();const origin=project(gas,.15);ctx.moveTo(origin.x,origin.y);for(const v of gas.polygon){const q=project(v,.15);ctx.lineTo(q.x,q.y);}ctx.closePath();ctx.clip();ctx.globalAlpha=.32*Math.max(0,lifeFade);ctx.globalCompositeOperation='screen';
-      for(let i=0;i<28;i++){
+      for(let i=0;i<(iphone?8:28);i++){
         const seed=(i*0.61803398875)%1;
         const theta=(gas.circle?seed*Math.PI*2:(seed*2-1)*gas.halfAngle)+Math.atan2(gas.dy,gas.dx);
         const radius=gas.range*(.13+.76*((i*.381966)%1))*Math.min(1,.18+gas.age*3.4);
