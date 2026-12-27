@@ -743,7 +743,9 @@
       const end={x:a.x+d.dx*len,y:a.y+d.dy*len};
       if(!probe)effect(u,'ray',a,0,preview?.09:big?.56:.17,{end,big,preview});
       if(!m||(!big&&hit.size))break;
-      left-=len;
+      // Each reflection has its own range, so a long multi-mirror route
+      // can still reach its final target.
+      left=big?1350:790;
       mirrors.splice(mirrors.indexOf(m),1);
       const target=nextReflection(u,m,mirrors,hit,left);
       if(!target)break;
@@ -761,10 +763,6 @@
         if(!u.queue.list.length)u.queue=null;
       }
       if(u.mirrors?.length){
-        for(const m of u.mirrors){
-          const target=nextReflection(u,m,u.mirrors);
-          if(target)m.angle=(Math.atan2(m.y-u.y,m.x-u.x)+Math.atan2(target.y-m.y,target.x-m.x))/2;
-        }
         if(u===player&&u.hp&&elapsed>=(u.previewAt||0)){opticalRay(u,false,true);u.previewAt=elapsed+.075;}
       }
       if(!u.elemTime)u.elem=null;
