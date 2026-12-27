@@ -18,7 +18,7 @@
   <title>배틀 싸이언서 | 과학자 대전</title>
   <link rel="preload" as="image" href="assets/og-banner.webp" fetchpriority="high">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="style.css?v=46">
+  <link rel="stylesheet" href="style.css?v=49">
   <link rel="stylesheet" href="loading.css">
   <link id="game-fonts" onerror="this.dataset.failed=1" rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Nanum+Brush+Script&amp;family=Space+Grotesk:wght@400;500;600;700&amp;display=swap">
   <link rel="preload" as="image" href="assets/einstein-cover.webp">
@@ -146,12 +146,12 @@
       <button type="button" class="touch-btn atk" data-code="Numpad7">공격</button>
     </div>
   </div>
-  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=45"></script><script src="battle-effects.js?v=38"></script><script src="finales.js?v=38"></script><script src="battle-audio.js?v=38"></script><script src="game.js?v=46"></script>
+  </main><script src="supabase-config.js"></script><script src="net.js?v=18"></script><script src="academy.js?v=45"></script><script src="battle-effects.js?v=38"></script><script src="finales.js?v=38"></script><script src="battle-audio.js?v=39"></script><script src="game.js?v=49"></script>
   <script src="loading.js?v=36" onerror="document.getElementById('boot').remove();document.getElementById('title-screen').inert=false"></script>
   <script>
     const viewer=document.createElement('script');
     if(location.protocol==='file:')viewer.src='arena3d.offline.js';
-    else {viewer.type='module';viewer.src='arena3d.js?v=40';}
+    else {viewer.type='module';viewer.src='arena3d.js?v=41';}
     viewer.onerror=()=>{window.finishBootModel?.(false);document.getElementById('model-status').textContent='3D 로딩 실패 · 게임 실행.bat으로 열어 주세요.'};
     document.body.append(viewer);
     if('serviceWorker' in navigator && location.protocol.startsWith('http')){

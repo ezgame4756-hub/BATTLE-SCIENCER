@@ -28,10 +28,45 @@ window.createBattleAudio=function(){
     const a=new Audio('assets/sfx/'+name+'.wav');
     a.preload='auto';samples.set(name,a);pool.push(a);
   }
+  // Decode once for rapid overlapping mobile attacks. Keep HTML audio for file://
+  // and browsers that cannot start a Web Audio context.
+  const buffers=new Map(),voices=new Set();
+  let audio;
+  const AudioEngine=window.AudioContext||window.webkitAudioContext;
+  if(AudioEngine&&location.protocol!=='file:'&&matchMedia('(pointer: coarse)').matches){
+    const unlock=()=>{
+      try{
+        if(!audio){
+          audio=new AudioEngine({latencyHint:'interactive'});
+          for(const [name,sample] of samples){
+            fetch(sample.src).then(r=>r.arrayBuffer()).then(data=>audio.decodeAudioData(data))
+              .then(buffer=>buffers.set(name,buffer)).catch(()=>{});
+          }
+        }
+        if(audio.state!=='running')audio.resume().catch(()=>{});
+      }catch{}
+    };
+    window.addEventListener('pointerdown',unlock,{passive:true});
+  }
+  function sound(buffer,rate,volume,priority){
+    if(voices.size>=10){
+      if(!priority)return;
+      const first=voices.values().next().value;
+      first.source.stop();voices.delete(first);
+    }
+    const source=audio.createBufferSource(),gain=audio.createGain();
+    source.buffer=buffer;source.playbackRate.value=rate;gain.gain.value=volume;
+    source.connect(gain).connect(audio.destination);
+    const voice={source,gain};voices.add(voice);
+    source.onended=()=>{voices.delete(voice);source.disconnect();gain.disconnect();};
+    source.start();
+  }
   // Keep original samples warm. Only spare voices may change their source.
   const spare=[],maxSpare=6;
   function stop(){
-    for(const a of pool)a.pause();
+    for(const v of voices)v.source.stop();
+    voices.clear();
+    for(const a of pool)if(!a.paused)a.pause();
     last.clear();priorityUntil=0;
   }
   function play(sequence,volume,priority=false){
@@ -41,12 +76,17 @@ window.createBattleAudio=function(){
     last.set(sequence,now);
     if(priority){
       priorityUntil=now+950;
+      for(const v of voices)v.gain.gain.value*=.38;
       for(const a of pool)if(!a.paused)a.volume*=.38;
     }else if(now<priorityUntil)volume*=.4;
     const layers=sequence.split(' ');
     for(const [i,part] of layers.entries()){
       const [name,rate=1]=part.split(':'),src=samples.get(name);
       if(!src)continue;
+      if(audio?.state==='running'&&buffers.has(name)){
+        sound(buffers.get(name),Number(rate),volume*(i?.49:1),priority);
+        continue;
+      }
       let a=pool.find(v=>v.paused&&v.src===src.src);
       if(!a&&spare.length<maxSpare){
         a=src.cloneNode();spare.push(a);pool.push(a);

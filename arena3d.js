@@ -4,8 +4,9 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
 
 // The game simulation remains in game.js; this module visualizes its state.
 try {
-  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
-  renderer.setSize(960,600,false); renderer.setPixelRatio(1);
+  const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||matchMedia('(pointer: coarse)').matches;
+  const renderer = new THREE.WebGLRenderer({antialias:!mobile, alpha:false, preserveDrawingBuffer:!mobile});
+  renderer.setSize(960,600,false); renderer.setPixelRatio(mobile?.8:1);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
   const scene=new THREE.Scene(); scene.background=new THREE.Color('#8bc6dc');
@@ -13,7 +14,7 @@ try {
   const camera=new THREE.OrthographicCamera(-11.8,11.8,7.375,-7.375,.1,100);
   camera.position.set(0,16,13);camera.lookAt(0,0,0);
   scene.add(new THREE.HemisphereLight('#d4f7ff','#536b69',2.1));
-  const sun=new THREE.DirectionalLight('#fff1da',2.7);sun.position.set(-8,18,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:.1,far:50});scene.add(sun);
+  const sun=new THREE.DirectionalLight('#fff1da',2.7);sun.position.set(-8,18,9);sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?512:1024);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:.1,far:50});scene.add(sun);
   const mat=(color,roughness=.86,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
   const floor=mat('#726d67'),edge=mat('#3c5158'),wood=mat('#826d5d'),lightStone=mat('#a4a7a1'),darkStone=mat('#465760'),gold=mat('#d3a84d',.5,.25),aqua=mat('#52e2e8',.38,.18);
   // Batch static arena pieces by material and shadow policy.
@@ -476,7 +477,7 @@ try {
     camera.zoom=1+charge*.94+kick*.13;
     camera.updateProjectionMatrix();
     // Shadow depth maps depend on the light and actors, not cut-in camera motion.
-    const tick=Math.floor(elapsed*(onlineMode&&units.length>2?20:30));
+    const tick=Math.floor(elapsed*(mobile?12:onlineMode&&units.length>2?20:30));
     if(shadowTick!==tick||shadowPlayer!==player){
       renderer.shadowMap.needsUpdate=true;
       shadowTick=tick;shadowPlayer=player;
