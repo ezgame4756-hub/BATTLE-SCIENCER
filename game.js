@@ -28,7 +28,21 @@
   const title = document.querySelector('#title-screen');
   document.querySelector('#start-game').onclick = () => { title.classList.add('closed'); document.querySelector('main').inert=false; reset(); }; 
   const walls = [{x:350,y:130,w:42,h:155},{x:568,y:315,w:42,h:155},{x:455,y:255,w:50,h:90}];
-  const config = {hp:1000, speed:180, shotSpeed:490, shotDamage:28, shotInterval:.42, buffDuration:4, buffCooldown:12, fieldDuration:3, fieldCooldown:14, ultimateCharge:10, punchDamage:280, punchRange:680, beamRadius:72, punchWindup:1};
+  const config = {hp:2000, speed:180, shotSpeed:490, shotDamage:28, shotInterval:.42, buffDuration:4, buffCooldown:12, fieldDuration:3, fieldCooldown:14, ultimateCharge:10, punchDamage:280, punchRange:680, beamRadius:72, punchWindup:1};
+  // Temporary playtest tuning. Speed is in world units per second.
+  const fighterStats={
+    einstein:[2000,180,10],curie:[2050,176,4],turing:[1900,175,11],
+    bohr:[1900,188,10],newton:[2100,178,11],darwin:[2200,190,13],
+    hawking:[2050,165,10],tesla:[2100,180,9],schrodinger:[1900,185,9],
+    galileo:[1650,170,13],archimedes:[2300,176,12],mendeleev:[1850,178,10],
+    heisenberg:[2000,192,13],pasteur:[1900,182,10],oppenheimer:[1800,170,12],
+    faraday:[2250,180,12],lovelace:[1850,180,10],alhazen:[1700,172,8],
+    mendel:[1950,172,10],jang:[2000,175,11]
+  };
+  const statsFor=id=>fighterStats[id]||[config.hp,config.speed,10];
+  function chargeFor(u,amount=statsFor(u.character)[2]){
+    if(u?.hp>0)u.energy=Math.min(100,u.energy+amount);
+  }
   let selectedCharacter="einstein",onlineMode=false,matchMode='1v1',units=[],punches=[];
   let player, enemy, bullets, fields, gases, punch, particles, ended, last, elapsed;
   const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
@@ -48,7 +62,7 @@
     sfx.play(big?'hit:.74':'hit:1.17',big?.49:.23);
   }
   function createUnit(opts){
-    return {id:opts.id||'local',name:opts.name||'',character:opts.character||'einstein',team:opts.team??0,isPlayer:!!opts.isPlayer,isBot:!!opts.isBot,x:opts.x??155,y:opts.y??300,tx:opts.x??155,ty:opts.y??300,r:opts.r??17,hp:opts.hp??config.hp,maxHp:opts.maxHp??config.hp,dx:opts.dx??1,dy:0,shot:opts.shot??0,buff:0,buffCd:0,fieldCd:0,energy:100,vx:0,vy:0,walk:0,trail:[],animation:'',animationTime:0,marks:0,markTime:0,move:0,strafe:1,punch:null,pendingCurie:false};
+    return {id:opts.id||'local',name:opts.name||'',character:opts.character||'einstein',team:opts.team??0,isPlayer:!!opts.isPlayer,isBot:!!opts.isBot,x:opts.x??155,y:opts.y??300,tx:opts.x??155,ty:opts.y??300,r:opts.r??17,hp:opts.hp??config.hp,maxHp:opts.maxHp??config.hp,dx:opts.dx??1,dy:0,shot:opts.shot??0,buff:0,buffCd:0,fieldCd:0,energy:opts.energy??100,vx:0,vy:0,walk:0,trail:[],animation:'',animationTime:0,marks:0,markTime:0,move:0,strafe:1,punch:null,pendingCurie:false};
   }
   function reset(onlineRoster=null){
     document.getElementById('resultHome').hidden=true;
@@ -64,7 +78,7 @@
         const idx=m.seat??counts[m.team]++;
         const ySlots=[300,180,420];
         const x=m.team===0?155:805,y=ySlots[idx%3];
-        return createUnit({id:m.id,name:m.name,character:m.character||'einstein',team:m.team,isPlayer:m.id===myId,isBot:m.isBot,x,y,dx:m.team===0?1:-1,hp:config.hp,maxHp:config.hp});
+        return createUnit({id:m.id,name:m.name,character:m.character||'einstein',team:m.team,isPlayer:m.id===myId,isBot:m.isBot,x,y,dx:m.team===0?1:-1,energy:0,hp:statsFor(m.character)[0],maxHp:statsFor(m.character)[0]});
       });
       player=units.find(u=>u.isPlayer)||units[0];
       if(spectating)player.isPlayer=true;
@@ -75,7 +89,7 @@
       updateSkills();
     }else{
       onlineMode=false;window.battle3D?.selectCharacter(selectedCharacter);
-      player=createUnit({id:'player',name:displayName(),character:selectedCharacter,team:0,isPlayer:true,x:155,y:300,dx:1,hp:config.hp,maxHp:config.hp});
+      player=createUnit({id:'player',name:displayName(),character:selectedCharacter,team:0,isPlayer:true,x:155,y:300,dx:1,hp:statsFor(selectedCharacter)[0],maxHp:statsFor(selectedCharacter)[0]});
       enemy=createUnit({id:'bot',name:'훈련 상대',character:'bot',team:1,isBot:true,x:805,y:300,r:18,dx:-1,hp:99999,maxHp:99999,shot:1.2});
       units=[player,enemy];
     }
@@ -163,6 +177,7 @@
   const canResolveDamage=()=>!onlineMode||Boolean(window.battleNet?.state.isHost);
   function applyDamage(target,damage,big=false,marksDelta=0,resetMarks=false){
     if(!canResolveDamage())return;
+    damage=Math.ceil(damage*1.5);
     // Host applies the strongest reduction once, regardless of cut-in preferences.
     if(target.guardUntil>elapsed)damage=Math.ceil(damage/5);
     else if(target.phase)damage=Math.ceil(damage*.35);
@@ -424,7 +439,7 @@
       }
       effect(u,'arc',start,0,.21,{end:{x:target.x,y:target.y}});
       applyDamage(target,i?Math.ceil(damage*.75):damage);
-      if(!i&&basic)u.energy=Math.min(100,u.energy+10);
+      if(!i&&basic)chargeFor(u);
       struck.add(target);start=target;
     }
   }
@@ -442,15 +457,17 @@
         u.inductor.charge=Math.min(4,u.inductor.charge+1);
       const group=nearby(u,u,119),d=aim(u,group);
       effect(u,'sweep',u,119,.31,{angle:Math.atan2(d.dy,d.dx)});
+      let hit=false;
       for(const v of group)if((v.x-u.x)*d.dx+(v.y-u.y)*d.dy>=0){
-        applyDamage(v,39);u.energy=Math.min(100,u.energy+10);
+        applyDamage(v,39);hit=true;
       }
+      if(hit)chargeFor(u);
     }else if(id==='lovelace'){
       const cmd=u.command||'일반';u.command=null;
       u.program=[...(u.program||[]),cmd].slice(-3);
       executeCard(u,cmd,false);
     }else if(id==='alhazen'){
-      u.shot=.49;opticalRay(u,false);
+      u.shot=.55;opticalRay(u,false);
     }else if(id==='tesla')chain(u,u,340,21,true);
     else if(id==='archimedes'){
       u.shot=.5;
@@ -460,7 +477,7 @@
       for(const v of targets)if((v.x-u.x)*d.dx+(v.y-u.y)*d.dy>=dist(u,v)*.2){
         applyDamage(v,34);hit=true;
       }
-      if(hit)u.energy=Math.min(100,u.energy+10);
+      if(hit)chargeFor(u);
     }else if(id==='heisenberg'){
       u.shot=.36;
       const targets=nearby(u,u,118),d=aim(u,targets),still=Math.hypot(u.vx||0,u.vy||0)<22;
@@ -469,7 +486,7 @@
       for(const v of targets)if((v.x-u.x)*d.dx+(v.y-u.y)*d.dy>=dist(u,v)*.15){
         applyDamage(v,still?42:29,still);hit=true;
       }
-      if(hit)u.energy=Math.min(100,u.energy+10);
+      if(hit)chargeFor(u);
     }else if(id==='darwin'){
       const targets=nearby(u,u,105),d=aim(u,targets);
       const a=Math.atan2(d.dy,d.dx);
@@ -478,7 +495,7 @@
       for(const v of targets)if((v.x-u.x)*d.dx+(v.y-u.y)*d.dy>dist(u,v)*.22){
         applyDamage(v,u.frenzy?54:39);hit=true;
       }
-      if(hit)u.energy=Math.min(100,u.energy+10);
+      if(hit)chargeFor(u);
     }else if(id==='schrodinger'){
       // Each emitter can hit a target once per volley, even at point blank.
       for(const source of [u,u.cat].filter(Boolean)){
@@ -737,8 +754,8 @@
       if(m)len=along(m);
       if(!preview)for(const v of enemiesOf(u).filter(v=>!hit.has(v)&&along(v)>=0&&along(v)<=len&&offset(v)<v.r+(big?24:5)).sort((x,y)=>along(x)-along(y))){
         if(probe)return j>0;
-        applyDamage(v,big?155+j*35:37+j*18,big);hit.add(v);
-        if(!big){u.energy=Math.min(100,u.energy+10);len=along(v);break;}
+        applyDamage(v,big?155+j*35:32+j*8,big);hit.add(v);
+        if(!big){chargeFor(u);len=along(v);break;}
       }
       const end={x:a.x+d.dx*len,y:a.y+d.dy*len};
       if(!probe)effect(u,'ray',a,0,preview?.09:big?.56:.17,{end,big,preview});
@@ -873,7 +890,7 @@
   function gasDamage(attacker,target){
     const damage=14;
     applyDamage(target,damage,false,1,false);
-    if(attacker)attacker.energy=clamp(attacker.energy+4,0,100);
+    if(attacker)chargeFor(attacker);
     burst(target.x,target.y,'#9bff76');
   }
   function detonate(target,multiplier,ultimate=false){
@@ -1160,7 +1177,7 @@
         mx+=(u.x-v.x)/28;my+=(u.y-v.y)/28;
       }
     }
-    const speed=158*(u.buff?1.22:1)*(u.phase?1.45:u.immune?1.2:u.frenzy||(u.character==='archimedes'&&u.armor)?1.35:1)*(u.slow?.48:1)*(grounded(u)?.55:1);
+    const speed=statsFor(u.character)[1]*(u.buff?1.22:1)*(u.phase?1.45:u.immune?1.2:u.frenzy||(u.character==='archimedes'&&u.armor)?1.35:1)*(u.slow?.48:1)*(grounded(u)?.55:1);
     const k=speed/Math.max(1,Math.hypot(mx,my));
     u.vx=k*mx;u.vy=k*my;
     move(u,u.vx*dt,u.vy*dt);u.walk+=Math.hypot(u.vx,u.vy)*dt*.065;
@@ -1210,7 +1227,7 @@
       if(u.isPlayer&&!spectating){
         let mx=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0)+touchVec.x,my=(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0)+touchVec.y;
         if(u.punch){mx=my=0;u.vx=u.vy=0;}if(mx||my){const n=length(mx,my);u.dx=mx/n;u.dy=my/n;}
-        const speed=config.speed*(u.buff?1.22:1)*(u.phase?1.45:u.immune?1.2:u.frenzy||(u.character==='archimedes'&&u.armor)?1.35:1)*(u.slow?.48:1)*(grounded(u)?.55:1);
+        const speed=statsFor(u.character)[1]*(u.buff?1.22:1)*(u.phase?1.45:u.immune?1.2:u.frenzy||(u.character==='archimedes'&&u.armor)?1.35:1)*(u.slow?.48:1)*(grounded(u)?.55:1);
         const targetX=mx?mx/length(mx,my)*speed:0,targetY=my?my/length(mx,my)*speed:0;
         u.vx+=(targetX-u.vx)*smoothing;u.vy+=(targetY-u.vy)*smoothing;move(u,u.vx*dt,u.vy*dt);u.walk+=Math.hypot(u.vx,u.vy)*dt*.065;
         if(onlineMode&&window.battleNet)window.battleNet.sendMove(u);
@@ -1299,7 +1316,7 @@
           if(b.card&&!b.echo){b.owner.order=target;b.owner.orderUntil=elapsed+3;}
           applyDamage(target,b.damage,false,!b.hostile&&(b.owner?.character==='curie')?1:0,false);
           if(!b.pierce)b.life=0;burst(b.x,b.y,b.hostile?'#ff9b86':'#85edff');
-          if(!b.hostile&&!b.echo&&b.owner&&!b.owner.golem?.awake)b.owner.energy=clamp(b.owner.energy+config.ultimateCharge,0,100);
+          if(!b.hostile&&!b.echo&&b.owner&&!b.owner.golem?.awake)chargeFor(b.owner);
           break;
         }
       }
@@ -2370,9 +2387,10 @@
     switchGuide(false);toggle.onclick=()=>switchGuide(guide.hidden);
     by('heroName').textContent=heroNames[id];
     by('heroName').dataset.en=def?.[1]||['ALBERT EINSTEIN','MARIE CURIE','ALAN TURING'][slot];
-    by('category').textContent=def?def[2]:['물리학 / 균형형','화학 · 물리학 / 표식 폭발형','컴퓨터 과학 / 소환형 전략가'][slot];
+    by('category').textContent=(def?def[2]:['물리학 / 균형형','화학 · 물리학 / 표식 폭발형','컴퓨터 과학 / 소환형 전략가'][slot])+' · 체력 '+statsFor(id)[0]+' · 이동 '+statsFor(id)[1]+' · 평타 충전 '+statsFor(id)[2]+'%'+(id==='curie'?'/틱':'');
     by('details').innerHTML=def?def[6].map((v,i)=>'<p><b></b><br>'+v+(i===1||i===2?' 재사용 '+def[i+6]+'초.':'')+'</p>').join(''):[einsteinDetails,curieDetails,turingDetails][slot];
-    [...by('details').children].forEach((el,i)=>el.firstElementChild.textContent=keyName(layout[i+4])+'  '+skillNames[id][i]);
+    by('details').insertAdjacentHTML('afterbegin','<p class="balance-notice">표기된 기본 피해에 1.5배 적용 후 올림 · 온라인 궁극기 충전 0%로 시작</p>');
+    [...by('details').children].filter(el=>!el.classList.contains('balance-notice')).forEach((el,i)=>el.firstElementChild.textContent=keyName(layout[i+4])+'  '+skillNames[id][i]);
     by('prev').textContent='‹ '+heroNames[roster[(slot+roster.length-1)%roster.length]];
     by('next').textContent=heroNames[roster[(slot+1)%roster.length]]+' ›';
     by('portrait').hidden=true;
