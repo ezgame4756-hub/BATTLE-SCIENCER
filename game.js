@@ -118,7 +118,7 @@
   }
   function mirrorAim(u){
     const clear=v=>dist(u,v)<=790&&visibleFrom(u.x,u.y,v);
-    const mirrors=(u.mirrors||[]).filter(m=>m.life>0&&clear(m));
+    const mirrors=(u.mirrors||[]).filter(clear);
     const aligned=mirrors.filter(m=>(m.x-u.x)*u.dx+(m.y-u.y)*u.dy>=dist(u,m)*.9);
     const direct=aim(u,aligned.filter(m=>{
       const deliberate=!u.isBot&&(m.x-u.x)*u.dx+(m.y-u.y)*u.dy>=dist(u,m)*.985;
@@ -438,6 +438,8 @@
     const id=u.character;
     u.castAt=elapsed;u.skill=0;u.shot=.43;
     if(id==='faraday'){
+      if(u.inductor&&u.inductor.life>0&&dist(u,u.inductor)<=u.inductor.r)
+        u.inductor.charge=Math.min(4,u.inductor.charge+1);
       const group=nearby(u,u,119),d=aim(u,group);
       effect(u,'sweep',u,119,.31,{angle:Math.atan2(d.dy,d.dx)});
       for(const v of group)if((v.x-u.x)*d.dx+(v.y-u.y)*d.dy>=0){
@@ -526,7 +528,7 @@
     switch(id){
       case 'faraday':
         if(k===1){
-          shock(u.inductor,158,50+18*u.inductor.charge);
+          shock(u.inductor,158+24*u.inductor.charge,50+18*u.inductor.charge);
           u.inductor.charge=0;u.armor=2;
         }else{
           const f=effect(u,'induction',aimAt(k?150:95),k?208:145,k?3:8,{charge:0,inside:new Map(),generator:k===2});
@@ -541,9 +543,15 @@
       case 'alhazen':
         if(!k){
           const at={x:u.x,y:u.y,r:8};displace(at,u.dx*118,u.dy*118);
-          const m={...at,angle:Math.atan2(u.dy,u.dx),life:12};
-          u.mirrors=[...(u.mirrors||[]),m].slice(-2);
-        }else if(k===1)u.mirrors.at(-1).angle+=Math.PI/4;
+          const m={...at,angle:Math.atan2(u.dy,u.dx)};
+          u.mirrors=[...(u.mirrors||[]),m].slice(-4);
+        }else if(k===1){
+          const struck=new Set();
+          for(const m of u.mirrors){
+            effect(u,'wave',m,165,.55);
+            for(const v of nearby(u,m,165))if(!struck.has(v)){applyDamage(v,55,true);struck.add(v);}
+          }
+        }
         else opticalRay(u,true);
         break;
       case 'mendel':{
@@ -679,9 +687,9 @@
   function opticalRay(u,big,preview=false,probe=null){
     const hit=new Set(),mirrors=[...(u.mirrors||[])];
     let a=u,d=probe||(big?aim(u,enemiesOf(u)):mirrorAim(u)),left=big?1350:790;
-    for(let j=0;j<3&&left>0;j++){
-      if(big){
-        const target=mirrors[0]||enemiesOf(u).filter(v=>visibleFrom(a.x,a.y,v)).sort((x,y)=>dist(a,x)-dist(a,y))[0];
+    for(let j=0;j<5&&left>0;j++){
+      if(big&&j===0){
+        const target=mirrors.find(v=>visibleFrom(a.x,a.y,v))||enemiesOf(u).filter(v=>visibleFrom(a.x,a.y,v)).sort((x,y)=>dist(a,x)-dist(a,y))[0];
         if(target&&dist(a,target)>0)d={dx:(target.x-a.x)/dist(a,target),dy:(target.y-a.y)/dist(a,target)};
       }
       const along=v=>(v.x-a.x)*d.dx+(v.y-a.y)*d.dy;
@@ -697,7 +705,10 @@
       const end={x:a.x+d.dx*len,y:a.y+d.dy*len};
       if(!probe)effect(u,'ray',a,0,preview?.09:big?.56:.17,{end,big,preview});
       if(!m||(!big&&hit.size))break;
-      const angle=2*m.angle-Math.atan2(d.dy,d.dx);
+      const target=enemiesOf(u).filter(v=>!hit.has(v)&&visibleFrom(m.x,m.y,v)&&dist(m,v)>1)
+        .sort((x,y)=>dist(m,x)-dist(m,y))[0];
+      const angle=target?Math.atan2(target.y-end.y,target.x-end.x):2*m.angle-Math.atan2(d.dy,d.dx);
+      if(target)m.angle=(Math.atan2(d.dy,d.dx)+angle)/2;
       d={dx:Math.cos(angle),dy:Math.sin(angle)};a=end;left-=len;mirrors.splice(mirrors.indexOf(m),1);
     }
   }
@@ -710,7 +721,10 @@
         if(!u.queue.list.length)u.queue=null;
       }
       if(u.mirrors?.length){
-        u.mirrors=u.mirrors.filter(m=>(m.life-=dt)>0);
+        for(const m of u.mirrors){
+          const target=enemiesOf(u).filter(v=>visibleFrom(m.x,m.y,v)&&dist(m,v)>1).sort((a,b)=>dist(m,a)-dist(m,b))[0];
+          if(target)m.angle=(Math.atan2(m.y-u.y,m.x-u.x)+Math.atan2(target.y-m.y,target.x-m.x))/2;
+        }
         if(u===player&&u.hp&&elapsed>=(u.previewAt||0)){opticalRay(u,false,true);u.previewAt=elapsed+.075;}
       }
       if(!u.elemTime)u.elem=null;
@@ -1018,7 +1032,7 @@
       case 'pasteur':return [units.some(a=>a.team===u.team&&a.hp>0&&a.hp<a.maxHp*.65)&&6,d<240&&9,units.some(a=>a.team===u.team&&a.hp>0&&dist(u,a)<250)&&8];
       case 'faraday':return [d<218&&6,d<200&&!u.inductor&&8,d<200&&u.inductor&&9,d<200&&8];
       case 'lovelace':return [clear&&d<540&&6,!u.command&&8,!u.command&&9];
-      case 'alhazen':return [clear&&d<720&&6,!clear&&8,!clear&&u.mirrors?.length&&9];
+      case 'alhazen':return [clear&&d<720&&6,u.mirrors?.some(m=>dist(m,t)<165)&&9,(u.mirrors?.length||0)<4&&8];
       case 'mendel':return [d<380&&6,d<380&&8,d<440&&9];
       case 'jang':return [d<500&&6,d<500&&8,u.timer&&9];
       case 'oppenheimer':return [clear&&d<510&&6,d<250&&(t.unstable||0)>=2&&9,clear&&d<520&&8];
@@ -1704,6 +1718,10 @@
         ctx.strokeStyle=c;ctx.lineWidth=f.big?18:3;ctx.stroke();glow(q.x-p.x,q.y-p.y,10,c);
       }else if(['garden','induction','clock'].includes(f.kind)){
         arc(0,0,r,r*.77,0,tau,c,2);
+        if(f.kind==='induction'&&!f.generator){
+          const blast=r*(158+24*f.charge)/f.r;
+          ctx.save();ctx.setLineDash([6,5]);arc(0,0,blast,blast*.77,0,tau,c,1.5);ctx.restore();
+        }
         const clock=f.kind==='clock',garden=f.kind==='garden';
         if(clock)arc(0,0,r-5,(r-5)*.77,-tau/4,tau*(.75-age),c,5);
         for(let i=0;i<6;i++){
