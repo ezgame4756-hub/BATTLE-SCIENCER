@@ -70,7 +70,7 @@ try {
   const failed=new Set();
   const loader=new GLTFLoader();
   function loadModel(id){
-    if(typeof OFFLINE_GLBS==='undefined')return loader.loadAsync('./assets/models/'+(id==='turing-golem'?id:'remaster/'+id)+'.glb?v=1');
+    if(typeof OFFLINE_GLBS==='undefined')return loader.loadAsync('./assets/models/'+id+'.glb'+(['faraday','lovelace','alhazen','mendel','jang'].includes(id)?'?v=40':id==='archimedes'||id==='mendeleev'||id==='heisenberg'||id==='pasteur'||id==='oppenheimer'?'?v=25':''));
     const buffer=Uint8Array.from(atob(OFFLINE_GLBS[id]),c=>c.charCodeAt(0)).buffer;
     return loader.parseAsync(buffer,'');
   }
@@ -107,7 +107,7 @@ try {
       for(const item of Object.values(previewModels))if(item.actor.parent===preview&&item.actor!==actor)preview.remove(item.actor);
       if(actor.parent!==preview)preview.add(actor);
       actor.rotation.y=.27*Math.sin(t*.00095);idle.setTime(t*.001);
-      if(name!=='turing')animateParts(actor,{character:name,preview:true},t*.001);
+      if(extras.has(name))animateParts(actor,{character:name,preview:true},t*.001);
       if(name==='turing'){
         animateParts(actor.children[0],{},t*.001);
         animateParts(actor.children[1],{},t*.001,true);
@@ -138,13 +138,13 @@ try {
     catch(error){onFailure(id,error);return false;}
   }
   async function loadRoster(){
-    const ready=await loadFighter('einstein','einstein');
+    const ready=await loadFighter('einstein','einstein-slim');
     window.finishBootModel?.(ready);
     const queue=['curie',...Object.keys(window.academy)];
     async function worker(){
       while(queue.length){
         const id=queue.shift();
-        await loadFighter(id);
+        await loadFighter(id,id==='curie'?'marie-curie-prototype':id);
         await new Promise(resolve=>setTimeout(resolve,0));
       }
     }
@@ -292,7 +292,7 @@ try {
       if(u.character==='galileo')parts['Shoulder-1'].rotation.x=-.14-Math.min(.65,cast);
     }
   }
-  Promise.all(['turing','turing-golem'].map(loadModel)).then(([a,b])=>{
+  Promise.all(['alan-turing','turing-golem'].map(loadModel)).then(([a,b])=>{
     turing=a.scene;golem=b.scene;
     for(const src of [turing,golem])src.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
     const duo=new THREE.Group(),human=clone(turing),robot=clone(golem);
@@ -375,7 +375,7 @@ try {
     const {player,enemy,units,bullets,fields,gases,punch,punches,elapsed,onlineMode}=state;
     const dt=THREE.MathUtils.clamp(elapsed-previousElapsed,0,.05);
     drawRobots(units,elapsed,dt);drawCompanions(units,elapsed);
-    if(model)animateParts(model,player,elapsed);
+    if(model&&(model===turing||extras.get(player.character)===model))animateParts(model,player,elapsed);
     setPosition(playerGroup,player);playerGroup.visible=player.hp>0;
     enemyGroup.visible=!onlineMode&&enemy.hp>0;
     if(!onlineMode)setPosition(enemyGroup,enemy);
@@ -394,7 +394,7 @@ try {
         const rMoving=Math.hypot(u.vx,u.vy)>22;
         const nextClip=u.animation==='punch'?'Punch':u.animation==='photon'?'Photon':rMoving?'Run':'Idle';
         if(ra.current!==nextClip&&ra.clips[nextClip]){if(ra.current&&ra.clips[ra.current])ra.clips[ra.current].fadeOut(.12);ra.clips[nextClip].reset().fadeIn(.12).play();ra.current=nextClip;}
-        ra.mixer.update(dt);animateParts(ra.actor,u,elapsed);
+        ra.mixer.update(dt);if(u.character==='turing'||extras.has(u.character))animateParts(ra.actor,u,elapsed);
       }
     }
     for(const [id,ra] of remoteActors.entries())if(!activeIds.has(id)){
