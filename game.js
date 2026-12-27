@@ -2295,14 +2295,14 @@
     refresh();persist();book.close();
   };
   const einsteinDetails=by('details').innerHTML;
-  const curieDetails='<p><b>방사선 가스</b><br>2초간 가스 살포. 최대 3회, 매번 피해 14·표식 +1·에너지 +4%. 표식은 6초간 최대 10개.</p><p><b>방사능 확산</b><br>자신 주변에 넓은 원형 가스를 2초간 살포. 피해를 줄 때마다 표식 1개. 재사용 8초.</p><p><b>표식 폭발</b><br>전방 500 이내, 벽에 가리지 않은 가장 가까운 표식 보유 적의 표식을 소모해 개당 피해 23을 줘. 재사용 10초.</p><p><b>연쇄 붕괴</b><br>주변 적에게 표식 2개를 추가하고 폭발, 표식당 피해 37.</p>';
+  const curieDetails='<p><b>방사선 가스</b><br>2초간 가스 살포. 최대 3회, 매번 피해 14·표식 +1·에너지 +4%. 표식은 6초간 최대 10개.</p><p><b>방사능 확산</b><br>자신 주변에 넓은 원형 가스를 2초간 살포. 피해를 줄 때마다 표식 1개. 재사용 8초.</p><p><b>표식 폭발</b><br>전방 500 이내, 벽에 가리지 않은 가장 가까운 표식 보유 적의 표식을 소모해 개당 피해 23을 줘. 재사용 10초.</p><p><b>방사성 원소 붕괴</b><br>주변 적에게 표식 2개를 추가하고 폭발, 표식당 피해 37.</p>';
   const academy=window.academy;
   const roster=['einstein','curie','turing',...Object.keys(academy)];
   const heroNames={einstein:'아인슈타인',curie:'마리 퀴리',turing:'앨런 튜링'};
   const displayName=()=>nickname==='아인슈타인'?heroNames[selectedCharacter]:nickname;
   const skillNames={
     einstein:['광양자','특수 상대성 이론','공간 왜곡','E=mc²'],
-    curie:['방사선 가스','방사능 확산','표식 폭발','연쇄 붕괴'],
+    curie:['방사선 가스','방사능 확산','표식 폭발','방사성 원소 붕괴'],
     turing:['명령 입력','튜링 기계','모방 게임','범용 튜링 기계']
   };
   const turingDetails=[
