@@ -90,19 +90,28 @@ def make(row):
   loft([(0,.076,.23,.344,.171),(0,.027,.6,.24,.135),(0,0,.989,.168,.127)],mix(C,.79))
  for i in (0,32):tube([l[i] for l in grid],.009,gold if robe else mix(C,.65))
  ball(0,0,1.62,.115,.114,.16,S)
+ if id=='curie':
+  panel([(-.13,-.183,1.55),(.13,-.183,1.55),(.12,-.18,1.20),(-.12,-.18,1.20)],'202943')
  if robe:
   loft([(0,0,z,.238,.183) for z in (.967,1.067)],B)
   ring(0,-.19,1.018,.046,.009,gold)
   for z in (.97,1.06):ring(0,0,z,.236,.006,gold,'xy',.77)
- else:
+ elif id!='curie':
   panel([(-.13,-.16,1.54),(0,-.182,1.265),(.13,-.16,1.54)],white)
   tube([(0,-.188,1.54),(0,-.19,1.49),(.024,-.19,1.29),(0,-.19,1.25)],[.042,.026,.037,.003],B,6,.33)
   for i in range(3):ball(.045,-.16,1.22-i*.091,.014,.015,.014,gold)
  for s in [-1,1]:
   lap=white if id in ('galileo','newton','lovelace','mendel') else B if robe or id in ('pasteur','schrodinger') else mix(C,1.22)
-  pts=[(s*x,y,z) for x,y,z in [(.084,-.144,1.62),(.248,-.145,1.501),(.178,-.182,1.456),(.218,-.178,1.421),(.061,-.195,1.145),(.121,-.196,1.428)]]
-  panel(pts,lap);tube(pts[:5],.006,gold if robe else mix(lap,.68))
-  if not robe:
+  if id=='curie':
+   # Separate turned-up protective collar, anchored to the torso.
+   pts=[(s*x,y,z) for x,y,z in [(.08,-.12,1.48),(.21,-.16,1.45),(.30,-.115,1.61),(.255,-.035,1.77),(.115,-.06,1.70),(.10,-.13,1.56)]]
+   panel(pts,mix(C,.9))
+   tube(pts[2:5],.012,mix(C,.58))
+   panel([(s*x,y,z) for x,y,z in [(.20,.12,1.48),(.28,.08,1.64),(.24,.035,1.77),(.12,.04,1.71),(.1,.08,1.52)]],C)
+  else:
+   pts=[(s*x,y,z) for x,y,z in [(.084,-.144,1.62),(.248,-.145,1.501),(.178,-.182,1.456),(.218,-.178,1.421),(.061,-.195,1.145),(.121,-.196,1.428)]]
+   panel(pts,lap);tube(pts[:5],.006,gold if robe else mix(lap,.68))
+  if not robe and id!='curie':
    panel([(s*.03,-.198,1.523),(s*.098,-.205,1.435),(s*.15,-.175,1.553),(s*.085,-.128,1.601)],white)
   part=joint('Hip'+str(s),(s*.12,0,.91),root)
   x=s*.165;y=-.36 if sit else -.038*s
@@ -233,7 +242,37 @@ def make(row):
 
  hat=id in ('alhazen','jang','oppenheimer')
  ball(0,.084,2.029,.269,.209,.278,H)
- if not hat:
+ if id in ('einstein','newton','curie','bohr'):
+  ball(0,.02,2.175,.258,.198,.135,H)
+  for side in (-1,1):
+   if id=='einstein':
+    for j in range(11):
+     q=j/10;z=2.245-.30*q;spread=.40+.16*sin(q*pi)+.045*random.random()
+     curl([(side*.135,-.12+.12*q,z),(side*.31,-.14,z+.15),(side*(spread+.10),.02,z-.12+.07*sin(j*2)),(side*spread,.045,z+.02+.08*sin(j*1.5))],.085,mix(H,.83+.15*random.random()),.84)
+    for j in range(5):
+     a=(j-2)*.055
+     curl([(a,-.15,2.22),(a-side*.08,-.24,2.40),(a+side*.24,-.15,2.52),(a+side*.33,-.04,2.42)],.067,H,.82)
+   elif id=='newton':
+    for j in range(12):
+     q=j/11;x=side*(.12+.13*q);z=2.22-.09*q;endx=side*(.39+.12*sin(q*pi))
+     curl([(x,-.04,z),(side*.30,-.13,2.25),(endx,.08,1.95),(endx+side*.045,.13,1.40-.06*sin(j*2))],.072,mix(H,.78+.28*random.random()),.95)
+    for j in range(4):
+     curl([(side*.025,-.195,2.17),(side*.09,-.24,2.30),(side*.23,-.13,2.31),(side*.29,-.06,2.06)],.067,H,.85)
+   elif id=='curie':
+    for j in range(9):
+     q=j/8;z=2.23-.27*q;w=.31+.08*sin(q*pi)+(side==-1)*.10
+     curl([(side*.12,-.08,z),(side*.25,-.18,z+.08),(side*(w+.04),-.01,z-.08),(side*w,.035,z-.13-.08*q)],.068,mix(H,.79+.25*random.random()),.9)
+    for j in range(4):
+     a=(j-2)*.05
+     curl([(a,-.12,2.26),(a-.05,-.26,2.28),(a-.11,-.28,2.14),(a-.14,-.20,2.08)],.052,H,.8)
+   else:
+    for j in range(9):
+     x=side*(.025+j*.025)
+     curl([(x,-.19,2.14),(x+side*.03,-.23,2.27),(x+side*.08,.01,2.31),(x+side*.12,.14,2.19)],.055,mix(H,.77+.2*random.random()),.9)
+    for j in range(5):
+     z=2.18-j*.045
+     curl([(side*.20,-.08,z),(side*.26,-.04,z+.05),(side*.29,.05,z),(side*.25,.13,z-.08)],.05,H,.9)
+ elif not hat:
   wild=id in ('einstein','darwin','faraday','newton','curie','archimedes','mendeleev','schrodinger','heisenberg')
   bald=id in ('galileo','mendel','hawking')
   if sit:
@@ -302,5 +341,6 @@ def make(row):
  bpy.context.preferences.filepaths.save_version=0
  bpy.ops.wm.save_as_mainfile(filepath=str(out/(id+'.blend')),compress=True)
  bpy.ops.export_scene.gltf(filepath=str(out/(id+'.glb')),export_format='GLB',export_animations=False)
-for row in spec.splitlines():make(row)
+for row in spec.splitlines():
+ if len(sys.argv)==1 or row.split()[0] in sys.argv[sys.argv.index('--')+1:]:make(row)
 
