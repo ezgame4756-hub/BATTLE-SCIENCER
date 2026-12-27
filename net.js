@@ -139,8 +139,8 @@
     if (transfer) {
       // All peers use the same join order, excluding observers. Republish the new
       // owner's role so clients joining later also discover the current host.
-      const {mode,isPublic,aiMask} = former;
-      Object.assign(successor,{creator:true,mode,isPublic,aiMask,
+      const {mode,isPublic,aiMask,aiCharacters} = former;
+      Object.assign(successor,{creator:true,mode,isPublic,aiMask,aiCharacters,
         revision:former.revision+1,playing:false});
       for (const member of members) member.ready=false;
       if (successor.id === myId) {
@@ -184,8 +184,8 @@
   }
   function publishLobby() {
     const {mode,isPublic}=members[0];
-    sendEvent('lobby', { mode,isPublic,seats:members.map(({id,team,seat,character,name,ready,readyRevision,aiMask,revision,playing}) =>
-      ({id,team,seat,character,name,ready,readyRevision,aiMask,revision,playing})) });
+    sendEvent('lobby', { mode,isPublic,seats:members.map(({id,team,seat,character,name,ready,readyRevision,aiMask,aiCharacters,revision,playing}) =>
+      ({id,team,seat,character,name,ready,readyRevision,aiMask,aiCharacters,revision,playing})) });
   }
   function changeSeat(id, patch) {
     const seat = members.find(m => m.id === id);
@@ -260,6 +260,7 @@
           member.revision = seat.revision;
           member.playing = seat.playing === true;
           member.aiMask = seat.aiMask & 63;
+          member.aiCharacters = Array.isArray(seat.aiCharacters)?seat.aiCharacters.slice(0,6):[];
         }
       }
       notifyRoom();

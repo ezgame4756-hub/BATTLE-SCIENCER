@@ -1030,6 +1030,36 @@
       default:return [];
     }
   }
+  function botLinkSkill(u,target,d){
+    if(!canResolveDamage()||!target||d>600)return 0;
+    const ready=k=>k===1?!u.buffCd:k===2?!u.fieldCd:false;
+    const active=linkBursts.find(p=>p.team===u.team&&elapsed-p.start<=joinTime&&p.people.length===2);
+    if(active){
+      for(const row of Object.values(links)){
+        const k=row[2][u.character];
+        if(k&&ready(k)&&linkRecipe([...active.people,{hero:u.character,key:k}]))return k+7;
+      }
+      return 0;
+    }
+    if((linkCooldown.get(u.team)||0)>elapsed)return 0;
+    const recent=(linkCasts.get(u.team)||[]).filter(v=>v.unit.hp&&elapsed-v.time<=3);
+    for(const row of Object.values(links)){
+      const k=row[2][u.character];
+      if(k&&ready(k)&&recent.some(v=>linkRecipe([v,{hero:u.character,key:k}])))return k+7;
+    }
+    // Initiate only when another AI can respond with its skill ready.
+    for(const row of Object.values(links)){
+      const required=row[2],members=Object.keys(required),k=required[u.character];
+      if(members.length!==2||!k||!ready(k))continue;
+      const ally=units.find(v=>v!==u&&v.team===u.team&&v.hp&&v.isBot&&required[v.character]);
+      if(!ally||ally.stun>0||ally.punch||ally.pendingCurie)continue;
+      const ak=required[ally.character];
+      if((ak===1&&ally.buffCd)||(ak===2&&ally.fieldCd))continue;
+      if((ally.nextCast||0)>elapsed+2||dist(ally,target)>600)continue;
+      return k+7;
+    }
+    return 0;
+  }
   function updateTeammate(u,dt){
     if(u.punch||u.pendingCurie){u.vx=u.vy=0;return;}
     if(!u.goal?.hp||elapsed>=u.thinkAt){
@@ -1043,7 +1073,8 @@
     u.dx=(target.x-u.x)/d;u.dy=(target.y-u.y)/d;
     if(elapsed>=(u.nextCast??.55)){
       u.nextCast=elapsed+.16;
-      for(const key of botSkills(u,target,d,clear)){
+      const linkKey=botLinkSkill(u,target,d);
+      for(const key of [linkKey,...botSkills(u,target,d,clear)]){
         if(!key||(key===6&&u.energy<100)||(key===8&&u.buffCd)||(key===9&&u.fieldCd))continue;
         if(performAction(u,'Numpad'+key)){
           u.nextCast=elapsed+.55+Math.random()*.28;
@@ -2474,7 +2505,7 @@
     const isPublic=creator&&by('publicRoom').checked;
     by('lobbyNotice').textContent='방에 연결 중...';
     try{
-      const joined=await net.joinRoom(code,{name:displayName(),character:selectedCharacter,team:creator?0:listed?.nextTeam??1,spectator:spectating,creator,isPublic,aiMask:0,revision:0,ready:false,mode:document.querySelector(".mode-btn.active").dataset.mode});
+      const joined=await net.joinRoom(code,{name:displayName(),character:selectedCharacter,team:creator?0:listed?.nextTeam??1,spectator:spectating,creator,isPublic,aiMask:0,aiCharacters:[],revision:0,ready:false,mode:document.querySelector(".mode-btn.active").dataset.mode});
       if(!joined||request!==lobbyRequest)return;
       if(spectating){
         if(!onlineMode){
@@ -2530,6 +2561,14 @@
     const host=members[0];
     net.updateProfile({aiMask:host.aiMask^(1<<(team*3+index)),ready:false,revision:host.revision+1});
   }
+  function setBotCharacter(team,index,character){
+    const {members,isHost}=net.state;
+    if(!isHost||onlineMode||missingTimer||!teamSlots(members,team).enabled[index])return;
+    if(character&&!roster.includes(character))return;
+    const host=members[0],choices=Array.from({length:6},(_,i)=>host.aiCharacters?.[i]||'');
+    choices[team*3+index]=character;
+    net.updateProfile({aiCharacters:choices,ready:false,revision:host.revision+1});
+  }
   function drawSeats(team,slots,host,myId,isHost){
     const list=by('team'+team);
     list.replaceChildren();
@@ -2555,7 +2594,17 @@
       }else{
         const on=slots.enabled[i],button=document.createElement('button');
         li.className=on?'ai-slot':'vacant';
-        li.append(on?'무작위 캐릭터':'빈자리');
+        if(on){
+          const select=document.createElement('select');
+          select.className='ai-character';
+          select.setAttribute('aria-label',(team?'레드':'블루')+' 팀 '+(i+1)+'번 AI 캐릭터');
+          select.add(new Option('랜덤',''));
+          for(const id of roster)select.add(new Option(heroNames[id],id));
+          select.value=roster.includes(host.aiCharacters?.[team*3+i])?host.aiCharacters[team*3+i]:'';
+          select.disabled=!isHost;
+          select.onchange=()=>setBotCharacter(team,i,select.value);
+          li.append(select);
+        }else li.append('빈자리');
         button.type='button';button.textContent=on?'AI ON':'AI OFF';
         button.setAttribute('aria-pressed',String(on));
         button.setAttribute('aria-label',(team?'레드':'블루')+' 팀 '+(i+1)+'번 자리 AI');
@@ -2573,7 +2622,8 @@
       const {enabled}=teamSlots(members,team);
       for(let i=0;i<enabled.length;i++){
         if(!enabled[i])continue;
-        const [character]=pool.splice(Math.floor(Math.random()*pool.length),1);
+        const chosen=members[0].aiCharacters?.[team*3+i];
+        const character=roster.includes(chosen)?chosen:pool.splice(Math.floor(Math.random()*pool.length),1)[0];
         fighters.push({id:'ai-'+team+'-'+i,name:'AI '+(++number)+' · '+heroNames[character],team,seat:i,character,isBot:true});
       }
     }

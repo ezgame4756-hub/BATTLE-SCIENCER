@@ -381,3 +381,6 @@ body.mobile-mode #arena-layer,body.mobile-mode #arena-layer + #game{
 }
 body.mobile-mode .touch-btn::before{z-index:-1}
 body.mobile-mode .touch-btn{isolation:isolate}
+
+#lobby-room .ai-character{min-width:0;flex:1;background:#0a263b;color:#eefaff;border:1px solid #5291a6;border-radius:6px;padding:7px 5px;font:700 12px sans-serif}
+#lobby-room .ai-character:disabled{opacity:1;color:#d6efff}
