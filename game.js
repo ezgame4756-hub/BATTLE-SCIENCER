@@ -680,32 +680,45 @@
     scienceShot(u,u,pierce?(big?82:62):(big?54:32),710,0,big);
     if(pierce)Object.assign(bullets.at(-1),{pierce:true,volley:new Set()});
   }
-  // Each mirror starts one ray. A mirror can redirect each ray at most once.
+  // Select only visible targets and never revisit a mirror on the same ray.
+  function nextReflection(u,from,mirrors,hit=new Set(),range=Infinity){
+    const candidates=[
+      ...enemiesOf(u).filter(v=>!hit.has(v)),
+      ...mirrors.filter(m=>m!==from)
+    ];
+    return candidates.filter(v=>dist(from,v)>1&&dist(from,v)<=range&&visibleFrom(from.x,from.y,v))
+      .sort((a,b)=>dist(from,a)-dist(from,b))[0]||null;
+  }
+  function mirrorCanReach(u,source){
+    let from=source;
+    const unvisited=u.mirrors.filter(m=>m!==source);
+    for(let i=0;i<4;i++){
+      const target=nextReflection(u,from,unvisited,new Set(),550);
+      if(!target)return false;
+      const index=unvisited.indexOf(target);
+      if(index<0)return true;
+      unvisited.splice(index,1);from=target;
+    }
+    return false;
+  }
   function mirrorVolley(u){
     const counts=new Map();
     for(const source of u.mirrors){
       let from=source;
-      const visited=new Set([source]);
+      const unvisited=u.mirrors.filter(m=>m!==source);
       effect(u,'wave',source,62,.4);
       for(let bounce=0;bounce<4;bounce++){
-        const target=enemiesOf(u).filter(v=>dist(from,v)<=550&&dist(from,v)>1&&visibleFrom(from.x,from.y,v))
-          .sort((a,b)=>dist(from,a)-dist(from,b))[0];
+        const target=nextReflection(u,from,unvisited,new Set(),550);
         if(!target)break;
-        const n=dist(from,target),dx=(target.x-from.x)/n,dy=(target.y-from.y)/n;
-        const mirror=u.mirrors.filter(m=>!visited.has(m)).map(m=>{
-          const x=m.x-from.x,y=m.y-from.y;
-          return {m,along:x*dx+y*dy,offset:Math.abs(x*dy-y*dx)};
-        }).filter(v=>v.along>1&&v.along<n&&v.offset<18&&visibleFrom(from.x,from.y,v.m))
-          .sort((a,b)=>a.along-b.along)[0];
-        const end=mirror?mirror.m:target;
-        effect(u,'ray',from,0,.35,{end:{x:end.x,y:end.y},big:false});
-        if(!mirror){
+        effect(u,'ray',from,0,.35,{end:{x:target.x,y:target.y},big:false});
+        const index=unvisited.indexOf(target);
+        if(index<0){
           const hits=counts.get(target)||0;
           applyDamage(target,hits?15:40,true);
           counts.set(target,hits+1);
           break;
         }
-        visited.add(mirror.m);from=mirror.m;
+        unvisited.splice(index,1);from=target;
       }
     }
   }
@@ -730,11 +743,13 @@
       const end={x:a.x+d.dx*len,y:a.y+d.dy*len};
       if(!probe)effect(u,'ray',a,0,preview?.09:big?.56:.17,{end,big,preview});
       if(!m||(!big&&hit.size))break;
-      const target=enemiesOf(u).filter(v=>!hit.has(v)&&visibleFrom(m.x,m.y,v)&&dist(m,v)>1)
-        .sort((x,y)=>dist(m,x)-dist(m,y))[0];
-      const angle=target?Math.atan2(target.y-end.y,target.x-end.x):2*m.angle-Math.atan2(d.dy,d.dx);
-      if(target)m.angle=(Math.atan2(d.dy,d.dx)+angle)/2;
-      d={dx:Math.cos(angle),dy:Math.sin(angle)};a=end;left-=len;mirrors.splice(mirrors.indexOf(m),1);
+      left-=len;
+      mirrors.splice(mirrors.indexOf(m),1);
+      const target=nextReflection(u,m,mirrors,hit,left);
+      if(!target)break;
+      const angle=Math.atan2(target.y-end.y,target.x-end.x);
+      m.angle=(Math.atan2(d.dy,d.dx)+angle)/2;
+      d={dx:Math.cos(angle),dy:Math.sin(angle)};a=end;
     }
   }
   function tickScience(dt){
@@ -747,7 +762,7 @@
       }
       if(u.mirrors?.length){
         for(const m of u.mirrors){
-          const target=enemiesOf(u).filter(v=>visibleFrom(m.x,m.y,v)&&dist(m,v)>1).sort((a,b)=>dist(m,a)-dist(m,b))[0];
+          const target=nextReflection(u,m,u.mirrors);
           if(target)m.angle=(Math.atan2(m.y-u.y,m.x-u.x)+Math.atan2(target.y-m.y,target.x-m.x))/2;
         }
         if(u===player&&u.hp&&elapsed>=(u.previewAt||0)){opticalRay(u,false,true);u.previewAt=elapsed+.075;}
@@ -1057,7 +1072,7 @@
       case 'pasteur':return [units.some(a=>a.team===u.team&&a.hp>0&&a.hp<a.maxHp*.65)&&6,d<240&&9,units.some(a=>a.team===u.team&&a.hp>0&&dist(u,a)<250)&&8];
       case 'faraday':return [d<218&&6,d<200&&!u.inductor&&8,d<200&&u.inductor&&9,d<200&&8];
       case 'lovelace':return [clear&&d<540&&6,!u.command&&8,!u.command&&9];
-      case 'alhazen':return [clear&&d<720&&6,u.mirrors?.some(m=>dist(m,t)<=550&&visibleFrom(m.x,m.y,t))&&9,(u.mirrors?.length||0)<4&&8];
+      case 'alhazen':return [clear&&d<720&&6,u.mirrors?.some(m=>mirrorCanReach(u,m))&&9,(u.mirrors?.length||0)<4&&8];
       case 'mendel':return [d<380&&6,d<380&&8,d<440&&9];
       case 'jang':return [d<500&&6,d<500&&8,u.timer&&9];
       case 'oppenheimer':return [clear&&d<510&&6,d<250&&(t.unstable||0)>=2&&9,clear&&d<520&&8];
