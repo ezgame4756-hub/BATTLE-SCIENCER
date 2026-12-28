@@ -201,7 +201,8 @@
         if(patch.mode==='1v1'&&[0,1].some(team=>members.filter(m=>m.team===team).length>1))return;
         if(patch.mode==='1v1')seat.aiMask&=9;
         Object.assign(myProfile,{mode:patch.mode,arena:patch.arena,rule:patch.rule});
-        channel.track(myProfile).catch(()=>{});
+        // Only capacity affects admission before a new peer receives the lobby broadcast.
+        if(patch.mode!==seat.mode)channel.track(myProfile).catch(()=>{});
       }
       Object.assign(seat, patch);
       if (patch.mode || patch.playing || patch.aiMask != null) for (const m of members) m.ready = false;

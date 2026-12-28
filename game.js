@@ -2261,6 +2261,11 @@
       label(['거점 대기','블루 점령','레드 점령','경합 중'][owner],480,28,16,c);
       label(rule==='relay'?Math.ceil(remaining)+'초 뒤 이동':'목표 18초',480,48,13,'white');
     }
+    if(onlineMode&&elapsed<3&&!spectating){
+      ctx.save();ctx.globalAlpha=Math.min(1,3-elapsed);
+      label(battleLabel({arena:arenaId,rule}),480,control?88:64,18,'#fff');
+      ctx.restore();
+    }
     if(control&&!player.hp&&!spectating){
       const seconds=Math.ceil(player.respawn??respawnDelay);
       ctx.fillStyle='#061831ea';ctx.fillRect(382,84,196,44);
@@ -2660,7 +2665,7 @@
   function battleLabel(p){
     return (Object.hasOwn(arenas,p.arena)?arenas[p.arena]:arenas.lab)[0]+' · '+(Object.hasOwn(rules,p.rule)?rules[p.rule]:rules.duel)[0];
   }
-  function buildPicker(root,initial){
+  function buildPicker(root,initial,onChange){
     root.className='battle-picker';
     root.innerHTML='<div class="map-tabs"></div><div class="map-info"><svg viewBox="0 0 960 600" aria-hidden="true"></svg><div><select aria-label="승리 조건"></select><small></small></div></div>';
     const tabs=root.querySelector('.map-tabs'),select=root.querySelector('select');
@@ -2679,10 +2684,10 @@
     }
     for(const [id,[name]] of Object.entries(arenas)){
       const button=document.createElement('button');button.type='button';button.dataset.key=id;button.textContent=name;
-      button.onclick=()=>{arena=id;preview();};tabs.append(button);
+      button.onclick=()=>{arena=id;preview();onChange?.();};tabs.append(button);
     }
     for(const [id,[name]] of Object.entries(rules))select.add(new Option(name,id));
-    select.onchange=preview;preview();
+    select.onchange=()=>{preview();onChange?.();};preview();
     return settings=>{
       if(settings){
         arena=Object.hasOwn(arenas,settings.arena)?settings.arena:'lab';
@@ -2807,14 +2812,15 @@
   };
   by('leaveRoom').onclick=()=>clearRoom();
   const settingsPanel=by('matchSettings'),sizeSelect=by('roomSize');
-  const matchSetup=buildPicker(by('matchPicker'),'lab');
+  const matchSetup=buildPicker(by('matchPicker'),'lab',applyRoomRules);
   function checkRoomSize(){
-    const blocked=sizeSelect.value==='1v1'&&[0,1].some(t=>net.state.members.filter(m=>m.team===t).length>1);
-    by('applyMatch').disabled=blocked;
-    by('matchHelp').textContent=blocked?'1 대 1은 각 팀에 사람이 한 명 이하여야 해요.':'변경하면 모두 다시 레디해야 해요.';
-    return !blocked;
+    const blocked=[0,1].some(t=>net.state.members.filter(m=>m.team===t).length>1);
+    sizeSelect.querySelector('[value="1v1"]').disabled=blocked;
+    by('matchHelp').textContent='선택 즉시 적용되고 모두의 레디가 해제돼요.'+(blocked?' 1 대 1은 팀당 한 명까지 가능해요.':'');
+    return !blocked||sizeSelect.value!=='1v1';
   }
-  sizeSelect.onchange=checkRoomSize;
+  sizeSelect.onchange=applyRoomRules;
+  by('applyMatch').onclick=()=>{settingsPanel.open=false;};
   settingsPanel.querySelector('summary').onclick=()=>{
     if(settingsPanel.open)return;
     const host=net.state.members[0];
@@ -2822,14 +2828,16 @@
     sizeSelect.value=host.mode;
     matchSetup(host);checkRoomSize();
   };
-  by('applyMatch').onclick=()=>{
+  function applyRoomRules(){
     const {isHost,members}=net.state,host=members[0];
-    if(!isHost||onlineMode||missingTimer||!host||host.playing||!checkRoomSize())return;
+    if(!host||!isHost||onlineMode||missingTimer||host.playing||!checkRoomSize()){
+      if(host){matchSetup(host);sizeSelect.value=host.mode;}
+      return;
+    }
     const {arena,rule}=matchSetup(),mode=sizeSelect.value;
-    settingsPanel.open=false;
     if(host.mode===mode&&host.arena===arena&&host.rule===rule)return;
     net.updateProfile({arena,rule,mode,revision:host.revision+1,ready:false});
-  };
+  }
   const prepared=(m,host)=>m.ready===true&&m.readyRevision===host.revision&&!m.playing;
   function teamSlots(members,team){
     const host=members[0],limit=host.mode==='3v3'?3:1;
@@ -2940,8 +2948,9 @@
     const host=net.state.members[0];
     if(host.isPublic)net.advertise({code:net.state.roomCode,host:host.id,name:host.name,arena:host.arena,rule:host.rule,mode:matchMode,count:net.state.members.length,playing:true});
     nextView=0;
-    net.sendGame({type:'start',mode:matchMode,roster,arena:host.arena,rule:host.rule});
-    book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(roster,host);
+    const round={type:'start',mode:host.mode,roster,arena:host.arena,rule:host.rule};
+    net.sendGame(round);
+    book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(roster,round);
     net.updateProfile({playing:true,ready:false,revision:host.revision+1});
   };
   function renderRoom({members,hostId,isHost,myId,previousHost}){
