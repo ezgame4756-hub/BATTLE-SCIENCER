@@ -2395,6 +2395,7 @@
       }).join('');
     const switchGuide=open=>{
       guide.hidden=!open;by('details').hidden=open;
+      (open?guide:by('details')).scrollTop=0;
       toggle.textContent=open?'스킬 보기':'✦ 팀 연계 '+pairs.length;
       toggle.setAttribute('aria-expanded',String(open));
     };

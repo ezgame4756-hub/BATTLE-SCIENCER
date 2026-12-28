@@ -371,18 +371,31 @@ body.mobile-mode #arena-layer,body.mobile-mode #arena-layer + #game{
   #manual .manual-head h2{font-size:16px}
   #manual #backToGrid{padding:5px;font-size:11px}
   #roster-grid{max-height:none;min-height:0;align-content:start;grid-auto-rows:max-content}
-  #manual .roster{min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch;margin:0}
-  #manual #stage{height:100%;min-height:0}
   #manual #stage.scientist button{top:auto;bottom:5px}
-  #manual .roster>div:last-child{display:grid;min-width:0;min-height:0;grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr) 38px;gap:3px 6px}
-  #manual #linkToggle{grid-area:1/2;justify-self:end}
-  #manual #category{grid-area:1/1;align-self:center;font-size:10px}
-  #manual #heroName{grid-area:2/1/3/3;margin:0;font-size:16px}
+  #manual{--action-height:38px;--panel-gap:3px 6px}
+  #manual #category{font-size:10px}
+  #manual #heroName{margin:0;font-size:16px}
   #manual #heroName:after{display:none}
-  #manual #details,#manual #linkGuide{grid-area:3/1/4/3;overflow-y:auto;min-height:0;max-height:none;touch-action:pan-y;overscroll-behavior:contain}
+}
+@media(width>900px) and (height>560px){
+  #book[open]:has(#manual:not([hidden]) .roster:not([hidden])){
+    height:min(92dvh,760px);max-height:92dvh;overflow:hidden;box-sizing:border-box;
+    display:grid;grid-template-columns:1fr auto;grid-template-rows:minmax(0,1fr)
+  }
+  #book:has(.roster:not([hidden])) form{grid-area:1/2;z-index:1;align-self:start}
+  #manual:has(.roster:not([hidden])){grid-area:1/1/2/3;display:grid;grid-template-rows:46px minmax(0,1fr);gap:16px}
+  #manual .manual-head{margin:0;padding-right:155px}
+  #manual #heroName{margin:0 0 4px;font-size:clamp(24px,3.1vw,32px)}
+}
+  #manual .roster{min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch;margin:0}
+  #manual #stage{height:100%;min-height:0;aspect-ratio:auto;box-sizing:border-box}
+  #manual .roster>div:last-child{display:grid;min-width:0;min-height:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto minmax(0,1fr) var(--action-height,46px);gap:var(--panel-gap,8px)}
+  #manual #linkToggle{grid-area:1/2;place-self:center end}
+  #manual #category{grid-area:1/1/2/3;align-self:center;padding-right:7em;word-break:keep-all}
+  #manual #heroName{grid-area:2/1/3/3}
+  #manual #details,#manual #linkGuide{grid-area:3/1/4/3;overflow-y:auto;min-height:0;max-height:none;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#53d6e8 #0a1b2d;overflow-wrap:anywhere}
   #manual #choose,#manual #try{width:100%;margin:0;grid-row:4;font-size:14px}
   #manual[data-room] #choose{grid-column:1/-1}
-}
 @media(max-width:520px) and (orientation:portrait){
   #manual .roster{grid-template-rows:minmax(0,40%) minmax(0,1fr);gap:6px}
   #manual #details p{font-size:12px;line-height:1.45}
