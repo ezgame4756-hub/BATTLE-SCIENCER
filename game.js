@@ -1005,7 +1005,7 @@
     }[outcome];
     const hero=watch&&win!=null?units.find(u=>u.team===(win?player.team:1-player.team)&&u.hp>0)||player:player;
     const id=hero.character;
-    const image=loadCutin(id);
+    const victory=win===true||(watch&&win!=null);
     const seconds=Math.floor(elapsed);
     const clock=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
     const mode=watch?'관전':onlineMode?(player.team===0?'블루 팀':'레드 팀'):'훈련';
@@ -1013,7 +1013,21 @@
     overlay.dataset.outcome=outcome;
     overlay.style.setProperty('--focus',({einstein:87,tesla:98,hawking:94,schrodinger:95,galileo:94,bohr:86,curie:72,darwin:79,turing:86,newton:84,archimedes:87,mendeleev:88,heisenberg:85,pasteur:86,oppenheimer:88,faraday:84,lovelace:86,alhazen:87,mendel:84,jang:85})[id]+'%');
 
-    overlay.style.setProperty('--portrait','url("'+image.src+'")');
+    overlay.classList.remove('victory-art');
+    const fallback=()=>overlay.style.setProperty('--portrait','url("'+loadCutin(id).src+'")');
+    overlay.dataset.hero=id;
+    if(victory){
+      overlay.style.setProperty('--portrait','none');
+      const portrait=new Image();
+      const current=()=>overlay.dataset.outcome===outcome&&overlay.dataset.hero===id;
+      portrait.onerror=()=>{if(current())fallback();};
+      portrait.onload=()=>{
+        if(!current())return;
+        overlay.style.setProperty('--portrait','url("'+portrait.src+'")');
+        overlay.classList.add('victory-art');
+      };
+      portrait.src='assets/victory/'+id+'.webp';
+    }else fallback();
     const animate=motionOn.checked&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
     overlay.classList.toggle('still',!animate);
     by('resultEnglish').textContent=text[1];
