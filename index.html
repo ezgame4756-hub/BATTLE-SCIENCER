@@ -18,7 +18,7 @@
   <title>배틀 싸이언서 | 과학자 대전</title>
   <link rel="preload" as="image" href="assets/og-banner.webp" fetchpriority="high">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="style.css?v=51">
+  <link rel="stylesheet" href="style.css?v=52">
   <link rel="stylesheet" href="loading.css">
   <link id="game-fonts" onerror="this.dataset.failed=1" rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Nanum+Brush+Script&amp;family=Space+Grotesk:wght@400;500;600;700&amp;display=swap">
   <link rel="preload" as="image" href="assets/einstein-cover.webp">
@@ -39,6 +39,7 @@
     </div>
   </section>
   <section id="title-screen" inert class="title-screen"><div class="title-art"></div><div class="title-copy"><div class="title-tag">THE THEORY OF EVERYTHING</div><h1>배틀<br><span>싸이언서</span></h1><p class="title-en">BATTLE SCIENCER</p><p class="title-description">과학의 법칙이 전투가 되는 순간.<br>빛과 시공간을 다루는 아인슈타인이 되어 싸워라.</p><button id="online">온라인 대전 (베타)</button><nav><button id="challenge">AI 대전</button><button id="start-game">테스트</button><button id="showcase">궁극기 체험</button><button id="guide">캐릭터 선택</button><button id="settings">설정</button></nav><small>WASD 이동  ·  숫자 패드 7 / 8 / 9 / 6  ·  Esc 일시정지</small></div><div class="title-number">01 <span>/ EINSTEIN</span></div></section>
+  <audio id="lobbyMusic" src="assets/lobby.mp3" loop preload="none"></audio>
   <dialog id="skirmish"><form method="dialog"><button>닫기 ×</button></form>
     <h2>AI 대전</h2><div id="soloPicker"></div>
     <div class="rival"><label for="opponent">상대 과학자</label><select id="opponent"><option value="">무작위</option></select></div>
@@ -58,7 +59,7 @@
 <p><b>9　공간 왜곡</b><br>3초간 설치한 영역에서 적 이동·탄환이 45% 느려지고 이동기가 금지돼. 재사용 14초.</p>
 <p><b>6　E=mc²</b><br>에너지가 가득 차면 1초간 차징 후 벽과 적을 관통해 피해 280을 줘.</p></div><button id="choose">선택</button> <button id="try">체험</button></div></div></section>
 <section id="options"><h2>설정</h2><label>닉네임 <input type="text" id="nick" maxlength="12" placeholder="아인슈타인"></label>
-<p>버튼을 누르고 새 키를 입력해. Esc로 취소할 수 있어.</p><div id="bindings"></div><output id="notice" aria-live="polite"></output><button id="defaults">기본 키 복원</button><label><input id="audioOn" type="checkbox" checked> 효과음</label><label><input id="sceneOn" type="checkbox" checked> 궁극기 컷인</label><label><input id="motionOn" type="checkbox" checked> 화면 흔들림과 카메라 이동</label>
+<p>버튼을 누르고 새 키를 입력해. Esc로 취소할 수 있어.</p><div id="bindings"></div><output id="notice" aria-live="polite"></output><button id="defaults">기본 키 복원</button><label><input id="audioOn" type="checkbox" checked> 효과음</label><label><input id="musicOn" type="checkbox" checked> 로비 배경음악</label><label><input id="sceneOn" type="checkbox" checked> 궁극기 컷인</label><label><input id="motionOn" type="checkbox" checked> 화면 흔들림과 카메라 이동</label>
 <div class="touch-settings">
   <label><input id="touchOn" type="checkbox"> 모바일 터치 UI 표시 (조이스틱 · 스킬 버튼)</label>
   <label>조이스틱 크기 <input id="joyScale" type="range" min="70" max="150" value="100"></label>
@@ -85,6 +86,13 @@
 </div>
 <div id="lobby-room" hidden>
   <div class="room-head"><span>방 코드: <strong id="roomLabel"></strong> (<span id="roomModeLabel">1:1</span>)</span><button type="button" id="leaveRoom">나가기</button></div>
+  <details id="matchSettings" hidden>
+    <summary>맵 · 게임 모드 변경</summary>
+    <label>팀 규모 <select id="roomSize"><option value="1v1">1 대 1</option><option value="3v3">3 대 3</option></select></label>
+    <div id="matchPicker"></div>
+    <small id="matchHelp" role="status">변경하면 모두 다시 레디해야 해요.</small>
+    <button type="button" id="applyMatch">변경 적용</button>
+  </details>
   <div class="team-grid">
     <div class="team-box blue"><h3>블루 팀</h3><ul id="team0"></ul></div>
     <div class="team-box red"><h3>레드 팀</h3><ul id="team1"></ul></div>
@@ -152,7 +160,7 @@
       <button type="button" class="touch-btn atk" data-code="Numpad7">공격</button>
     </div>
   </div>
-  </main><script src="supabase-config.js"></script><script src="net.js?v=20"></script><script src="academy.js?v=51"></script><script src="battle-effects.js?v=38"></script><script src="finales.js?v=38"></script><script src="battle-audio.js?v=39"></script><script src="game.js?v=58"></script>
+  </main><script src="supabase-config.js"></script><script src="net.js?v=21"></script><script src="academy.js?v=51"></script><script src="battle-effects.js?v=38"></script><script src="finales.js?v=38"></script><script src="battle-audio.js?v=39"></script><script src="game.js?v=59"></script>
   <script src="loading.js?v=36" onerror="document.getElementById('boot').remove();document.getElementById('title-screen').inert=false"></script>
   <script>
     const viewer=document.createElement('script');

@@ -98,7 +98,8 @@
   }
   function advertise(data) {
     if (!client || !myId || hostId !== myId || !myProfile.isPublic) return;
-    if (latest?.count === data.count && !!latest.playing === !!data.playing && latest.nextTeam === data.nextTeam) return;
+    if (latest?.count === data.count && !!latest.playing === !!data.playing && latest.nextTeam === data.nextTeam &&
+        latest.mode===data.mode && latest.rule===data.rule && latest.arena===data.arena) return;
     latest = data;
     if (listing) {
       if (listing.state === 'joined') listing.track(data);
@@ -195,8 +196,15 @@
       delete seat.seat;
     }
     if (id === hostId) {
+      if(patch.mode){
+        if(seat.playing||!['1v1','3v3'].includes(patch.mode))return;
+        if(patch.mode==='1v1'&&[0,1].some(team=>members.filter(m=>m.team===team).length>1))return;
+        if(patch.mode==='1v1')seat.aiMask&=9;
+        Object.assign(myProfile,{mode:patch.mode,arena:patch.arena,rule:patch.rule});
+        channel.track(myProfile).catch(()=>{});
+      }
       Object.assign(seat, patch);
-      if (patch.playing || patch.aiMask != null) for (const m of members) m.ready = false;
+      if (patch.mode || patch.playing || patch.aiMask != null) for (const m of members) m.ready = false;
     } else if (!members[0].playing) {
       if (patch.team === 0 || patch.team === 1) seat.team = patch.team;
       if (typeof patch.character==='string' && (['einstein','curie','turing'].includes(patch.character)||Object.hasOwn(window.academy,patch.character))) {
@@ -257,6 +265,7 @@
         member.ready = seat.ready === true;
         member.readyRevision = seat.readyRevision;
         if (member.id === hostId) {
+          member.mode=payload.mode==='3v3'?'3v3':'1v1';
           member.arena=payload.arena;
           member.rule=payload.rule;
           member.revision = seat.revision;

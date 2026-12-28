@@ -432,3 +432,10 @@ body.mobile-mode .touch-btn{isolation:isolate}
   .map-info small{font-size:11px}
   #launchAI{margin-top:8px;padding:9px}
 }
+#matchSettings{margin:10px 0;border:1px solid #315772;border-radius:9px;padding:10px;background:#071a2d}
+#matchSettings summary{cursor:pointer;font-weight:800;color:#81fff2;font-size:14px}
+#matchSettings label{margin-top:10px;display:flex;align-items:center;gap:12px}
+#roomSize{padding:6px 12px;background:#11334b;color:white;border-radius:5px}
+#matchHelp{display:inline-block;margin:6px 12px 6px 0;color:#bddbed}
+#applyMatch{border-radius:6px;background:#ffda60;color:#142336;padding:9px 18px}
+#roomModeLabel{overflow-wrap:anywhere}
