@@ -149,7 +149,7 @@ dialog button:disabled{opacity:.4;cursor:default}
 .room-actions{flex-wrap:wrap}
 .room-actions button{min-width:105px;padding:12px 6px}
 
-#watchExit{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:2;background:#072834;color:#86fff1;border:1px solid #86fff1;border-radius:8px;padding:8px 12px}
+#watchExit{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:2;background:#072834;color:#86fff1;border:1px solid #86fff1;border-radius:8px;padding:8px 12px}
 .public-row button.watch{background:#83fff1;border-color:#83fff1}
 
 #roomHero{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 6px;background:linear-gradient(110deg,#153e58,#0d253c);border:1px solid #50cde4;border-radius:9px;text-align:left}
@@ -406,3 +406,29 @@ body.mobile-mode .touch-btn{isolation:isolate}
 
 #lobby-room .ai-character{min-width:0;flex:1;background:#0a263b;color:#eefaff;border:1px solid #5291a6;border-radius:6px;padding:7px 5px;font:700 12px sans-serif}
 #lobby-room .ai-character:disabled{opacity:1;color:#d6efff}
+
+/* Map and objective selection */
+#skirmish{width:min(560px,96vw);border-radius:16px;background:linear-gradient(135deg,#103756,#08162b);max-height:94dvh;overflow:auto}
+#skirmish h2{margin:0 0 24px}
+#challenge{color:#8effe7;border-color:#55efd2}
+.battle-picker{clear:both;margin:14px 0;padding:12px;border:1px solid #35516b;border-radius:12px;background:#051427}
+.map-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.map-tabs button{font-size:13px;padding:10px 3px;word-break:keep-all;border:1px solid #315772;border-radius:6px}
+.map-tabs button[aria-pressed=true]{background:var(--map-color);color:#09192a;border-color:transparent}
+.map-info{display:grid;grid-template-columns:36% 1fr;gap:14px;margin-top:12px;align-items:center}
+.map-info svg{width:100%;border-radius:6px;border:1px solid var(--map-color)}
+.map-info small{display:block;line-height:1.45;margin-top:6px;color:#d6e6f9;word-break:keep-all}
+.battle-picker select,.rival select{width:100%;padding:7px;border-radius:6px;border:1px solid #5187aa;background:#0a253d;color:white;font-weight:700}
+.rival{display:flex;align-items:center;gap:16px}
+.rival label{margin:0;white-space:nowrap}
+#launchAI{width:100%;background:#ffda60;color:#132139;border:none;margin-top:16px;border-radius:8px}
+@media(max-height:540px),(max-width:540px){
+  #skirmish{padding:12px 16px}
+  #skirmish form button{padding:5px 10px}
+  #skirmish h2{font-size:19px;margin:0 0 8px}
+  .battle-picker{padding:8px;margin:8px 0}
+  .map-tabs button{font-size:11px;padding:6px 2px}
+  .map-info{grid-template-columns:30% 1fr;margin-top:6px;gap:8px}
+  .map-info small{font-size:11px}
+  #launchAI{margin-top:8px;padding:9px}
+}

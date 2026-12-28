@@ -40,8 +40,7 @@ try {
   for(let x=-8;x<=8;x+=4){box(.2,.7,.2,darkStone,x,.43,-5.8);box(.2,.7,.2,darkStone,x,.43,5.8);}
   box(17,.12,.16,darkStone,0,.79,-5.8);box(17,.12,.16,darkStone,0,.79,5.8);
   const rocks=[];for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(.55+(i%3)*.3,0),mat(i%2?'#8aa9b3':'#688d9b'));m.position.set((i-4)*3.8,-3-(i%3)*.7,-13-(i%2)*4);m.rotation.set(i,.4*i,.2*i);scene.add(m);rocks.push(m);}
-  const wallData=[{x:350,y:130,w:42,h:155},{x:568,y:315,w:42,h:155},{x:455,y:255,w:50,h:90}];
-  for(const w of wallData){const x=(w.x+w.w/2-480)*.02,z=(w.y+w.h/2-300)*.02;box(w.w*.02,1.0,w.h*.02,darkStone,x,.58,z);box(w.w*.02+.10,.12,w.h*.02+.1,lightStone,x,1.14,z);}
+
   const playerGroup=new THREE.Group();scene.add(playerGroup);
   const selection=new THREE.Mesh(new THREE.RingGeometry(.40,.46,48),new THREE.MeshBasicMaterial({color:'#68f5ff',side:THREE.DoubleSide}));selection.rotation.x=-Math.PI/2;selection.position.y=.105;playerGroup.add(selection);
   const fallback=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.75,4,8),aqua);fallback.position.y=.65;playerGroup.add(fallback);
@@ -60,6 +59,82 @@ try {
     scene.add(mesh);
   }
   batches.clear();
+  // Reuse wall instances across rounds. Moving a wall also invalidates shadow bounds.
+  const barriers=[darkStone,lightStone,gold].map(material=>{
+    const mesh=new THREE.InstancedMesh(block,material,8);
+    mesh.castShadow=mesh.receiveShadow=true;
+    scene.add(mesh);return mesh;
+  });
+  // Bake the map illustration once when the arena changes, never during combat.
+  const deck=document.createElement('canvas');
+  deck.width=960;deck.height=600;
+  const print=new THREE.CanvasTexture(deck);
+  print.colorSpace=THREE.SRGBColorSpace;
+  const decal=new THREE.Mesh(new THREE.PlaneGeometry(19.2,12),new THREE.MeshBasicMaterial({map:print,transparent:true,depthWrite:false}));
+  decal.rotation.x=-Math.PI/2;decal.position.y=.109;scene.add(decal);
+  function paintDeck(id,trim){
+    decal.visible=id!=='lab';
+    if(!decal.visible)return;
+    const c=deck.getContext('2d');
+    c.clearRect(0,0,960,600);c.save();c.translate(480,300);
+    c.strokeStyle=c.fillStyle=trim;c.lineWidth=2;
+    if(id==='orbit'){
+      for(let i=0;i<170;i++){
+        const x=i*397%956-478,y=i*i*67%592-296;
+        c.globalAlpha=.25+i%4*.15;c.fillRect(x,y,2,2);
+        if(i%7===0){c.fillRect(x-4,y,10,1);c.fillRect(x,y-4,1,10);}
+      }
+      for(const a of [-.38,.38]){
+        c.globalAlpha=.43;c.beginPath();c.ellipse(0,0,396,146,a,0,Math.PI*2);c.stroke();
+        c.beginPath();c.arc(396*Math.cos(a),396*Math.sin(a),9,0,Math.PI*2);c.fill();
+      }
+    }else if(id==='reactor'){
+      c.shadowColor='#ff6622';c.shadowBlur=10;
+      for(const k of [-1,1]){
+        c.save();c.scale(k,1);
+        for(const y of [-174,174]){
+          c.globalAlpha=.8;c.lineWidth=3;c.beginPath();c.moveTo(480,y);c.lineTo(130,y);c.lineTo(70,y*.67);c.stroke();
+          for(let x=160;x<465;x+=18){c.globalAlpha=.45;c.lineWidth=8;c.beginPath();c.moveTo(x,y+9);c.lineTo(x+8,y+24);c.stroke();}
+        }
+        for(let j=0;j<3;j++){c.lineWidth=4;c.beginPath();c.moveTo(355+j*27,-24);c.lineTo(335+j*27,0);c.lineTo(355+j*27,24);c.stroke();}
+        c.restore();
+      }
+    }else{
+      for(const x of [-1,1])for(const y of [-1,1]){
+        c.save();c.scale(x,y);c.translate(470,282);c.rotate(.48);
+        c.globalAlpha=.52;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-122,-64,-320,0);c.stroke();
+        for(let i=0;i<9;i++){
+          const a=-15-i*33,b=-30*Math.sin(i*.35);
+          c.beginPath();c.ellipse(a,b,32-i*1.5,11,i%2?.76:-.76,0,Math.PI*2);
+          c.globalAlpha=.18;c.fill();c.globalAlpha=.54;c.stroke();
+        }
+        c.restore();
+      }
+    }
+    c.restore();print.needsUpdate=true;
+  }
+  let currentPalette,currentCount;
+  function setArena({arenaId,palette,walls}){
+    if(!palette||currentPalette===palette&&currentCount===walls.length)return;
+    currentPalette=palette;currentCount=walls.length;
+    const [sky,base,side,cap,trim]=palette;
+    paintDeck(arenaId,trim);
+    scene.background.set(sky);scene.fog.color.set(sky);
+    floor.color.set(base);darkStone.color.set(side);lightStone.color.set(cap);gold.color.set(trim);
+    edge.color.set(side);wood.color.set(base).lerp(gold.color,.05);
+    const transform=new THREE.Matrix4();
+    barriers.forEach((mesh,layer)=>{
+      mesh.count=walls.length;
+      walls.forEach(({x,y,w,h},i)=>{
+        const lip=layer===1?.08:layer===2?.04:0;
+        transform.makeScale(w*.02+lip,[1,.12,.055][layer],h*.02+lip);
+        transform.setPosition((x+w/2-480)*.02,[.58,1.14,.98][layer],(y+h/2-300)*.02);
+        mesh.setMatrixAt(i,transform);
+      });
+      mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
+    });
+    renderer.shadowMap.needsUpdate=true;
+  }
   const bones={};let model=null,einstein=null,mixer=null,clips={},einsteinAnimations=[],current=null,previousElapsed=0;
   const previewModels={},extras=new Map();
   function addPreview(name,gltf){
@@ -372,6 +447,7 @@ try {
     next.visible=true;model=next;current=null;clips={};for(const key of Object.keys(bones))delete bones[key];model.traverse(o=>{if(o.isBone)bones[o.name.replace('.','')]=o});mixer=new THREE.AnimationMixer(model);
     const animations=window.academy[name]||name==='turing'?[]:name==='curie'?curieAnimations:einsteinAnimations;for(const clip of animations)clips[clip.name]=mixer.clipAction(clip);
   },setTarget(target){targetRing.visible=Boolean(target);},project(u){const v=projected.set((u.x-480)*.02,u.height??1.9,(u.y-300)*.02).project(camera);return {x:(v.x+1)*480,y:(1-v.y)*300};},render(state){
+    setArena(state);
     const {player,enemy,units,bullets,fields,gases,punch,punches,elapsed,onlineMode}=state;
     const dt=THREE.MathUtils.clamp(elapsed-previousElapsed,0,.05);
     drawRobots(units,elapsed,dt);drawCompanions(units,elapsed);

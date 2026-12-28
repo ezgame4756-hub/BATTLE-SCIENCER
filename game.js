@@ -27,7 +27,46 @@
   let pendingFinale=null,flash=0,spectating=false,previousHero='',nextView=0;
   const title = document.querySelector('#title-screen');
   document.querySelector('#start-game').onclick = () => { title.classList.add('closed'); document.querySelector('main').inert=false; reset(); }; 
-  const walls = [{x:350,y:130,w:42,h:155},{x:568,y:315,w:42,h:155},{x:455,y:255,w:50,h:90}];
+  const walls = [];
+  // All geometry is in simulation coordinates, including the lobby preview.
+  const arenas={
+    lab:['공중 연구소','엇갈린 벽 사이로 파고드는 기본 전장',['#8bc6dc','#726d67','#465760','#a4a7a1','#d3a84d'],[[350,130,42,155],[568,315,42,155],[455,255,50,90]]],
+    orbit:['달빛 관측소','중앙 사선이 길게 열린 저격전',['#191935','#393b61','#24294a','#8e8bbe','#d6afff'],[[255,130,128,38],[577,130,128,38],[255,432,128,38],[577,432,128,38]]],
+    reactor:['용광로 심장부','긴 방벽을 돌아 측면을 노리는 전장',['#923d32','#65433c','#382837','#bf7650','#ffab38'],[[305,165,44,270],[611,165,44,270],[185,72,115,36],[660,492,115,36]]],
+    grove:['유리 온실','기둥을 오가며 거리를 좁히는 근접전',['#78c6af','#46635c','#204444','#8ecca0','#bcff76'],[[235,130,56,70],[669,130,56,70],[235,400,56,70],[669,400,56,70],[332,264,52,72],[576,264,52,72],[340,68,45,50],[575,482,45,50]]]
+  };
+  const rules={duel:['섬멸전','상대 팀을 전멸시키면 승리'],hold:['중앙 점령전','중앙 거점을 단독으로 누적 18초 점령하거나 상대 팀 전멸'],relay:['이동 쟁탈전','12초마다 이동하는 거점을 누적 18초 단독 점령하거나 상대 팀 전멸']};
+  const points=[{x:480,y:300},{x:480,y:105},{x:480,y:495}];
+  let arenaId='lab',rule='duel',challenge=null,control=null;
+  function setupArena(options){
+    arenaId=Object.hasOwn(arenas,options?.arena)?options.arena:'lab';
+    rule=Object.hasOwn(rules,options?.rule)?options.rule:'duel';
+    control=rule==='duel'?null:{scores:[0,0],index:0,owner:0,remaining:12};
+    walls.length=0;
+    for(const [x,y,w,h] of arenaWalls(arenaId,rule))walls.push({x,y,w,h});
+    buildRoutes();
+  }
+  function arenaWalls(id,mode){
+    const blocks=arenas[id][3];
+    return id==='lab'&&mode!=='duel'?blocks.slice(0,2):blocks;
+  }
+  function scorePoint(dt){
+    if(rule==='relay'){
+      control.index=Math.floor(elapsed/12)%points.length;
+      control.remaining=12-elapsed%12;
+    }
+    let mask=0;
+    for(const u of units)if(u.hp>0&&dist(u,points[control.index])<=84)mask|=1<<u.team;
+    control.owner=mask;
+    if(mask===1||mask===2){
+      const team=mask-1;
+      control.scores[team]=Math.min(18,control.scores[team]+dt);
+      if(control.scores[team]>=18){
+        if(onlineMode)window.battleNet.sendGame({type:'end',winTeam:team,control});
+        finish(player.team===team);
+      }
+    }
+  }
   const config = {hp:2000, speed:180, shotSpeed:490, shotDamage:28, shotInterval:.42, buffDuration:4, buffCooldown:12, fieldDuration:3, fieldCooldown:14, ultimateCharge:10, punchDamage:280, punchRange:680, beamRadius:72, punchWindup:1};
   // Temporary playtest tuning. Speed is in world units per second.
   const fighterStats={
@@ -64,7 +103,9 @@
   function createUnit(opts){
     return {id:opts.id||'local',name:opts.name||'',character:opts.character||'einstein',team:opts.team??0,isPlayer:!!opts.isPlayer,isBot:!!opts.isBot,x:opts.x??155,y:opts.y??300,tx:opts.x??155,ty:opts.y??300,r:opts.r??17,hp:opts.hp??config.hp,maxHp:opts.maxHp??config.hp,dx:opts.dx??1,dy:0,shot:opts.shot??0,buff:0,buffCd:0,fieldCd:0,energy:opts.energy??100,vx:0,vy:0,walk:0,trail:[],animation:'',animationTime:0,marks:0,markTime:0,move:0,strafe:1,punch:null,pendingCurie:false};
   }
-  function reset(onlineRoster=null){
+  function reset(onlineRoster=null,options=null){
+    if(onlineRoster)challenge=null;
+    setupArena(options||challenge);
     document.getElementById('resultHome').hidden=true;
     document.getElementById('again').dataset.watch=String(spectating);
     document.getElementById('restart').hidden=!!onlineRoster;
@@ -91,6 +132,12 @@
       onlineMode=false;window.battle3D?.selectCharacter(selectedCharacter);
       player=createUnit({id:'player',name:displayName(),character:selectedCharacter,team:0,isPlayer:true,x:155,y:300,dx:1,hp:statsFor(selectedCharacter)[0],maxHp:statsFor(selectedCharacter)[0]});
       enemy=createUnit({id:'bot',name:'훈련 상대',character:'bot',team:1,isBot:true,x:805,y:300,r:18,dx:-1,hp:99999,maxHp:99999,shot:1.2});
+      if(challenge){
+        const id=challenge.opponent,hp=statsFor(id)[0];
+        player.energy=0;
+        enemy=createUnit({id:'ai-'+id,name:'AI · '+heroNames[id],character:id,team:1,isBot:true,x:805,y:300,dx:-1,hp,maxHp:hp,energy:0});
+        loadCutin(id);
+      }
       units=[player,enemy];
     }
     bullets=[]; fields=[]; gases=[]; punch=null; hits=[];freeze=0;particles=[]; ended=false; elapsed=0; keys.clear(); ui.overlay.classList.add('hidden');
@@ -215,7 +262,7 @@
       view=units.map(({id,name,character,team,isBot,x,y,dx,dy,hp,marks,energy,buff,guardUntil})=>
         ({id,name,character,team,isBot,x,y,dx,dy,hp,marks,energy,buff,guard:Math.max(0,(guardUntil||0)-elapsed)}));
     }
-    if(states.length||bots.length||view)net.sendGame({type:'golems',states,bots,view});
+    if(states.length||bots.length||view||control)net.sendGame({type:'golems',states,bots,view,control,arena:view?arenaId:undefined,rule:view?rule:undefined});
   }
   function pulseAt(a,r,duration=.48){
     pulses.push({x:a.x,y:a.y,r,duration,start:elapsed});
@@ -1008,7 +1055,7 @@
     const victory=win===true||(watch&&win!=null);
     const seconds=Math.floor(elapsed);
     const clock=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
-    const mode=watch?'관전':onlineMode?(player.team===0?'블루 팀':'레드 팀'):'훈련';
+    const mode=watch?'관전':onlineMode?(player.team===0?'블루 팀':'레드 팀'):challenge?'AI 대전':'훈련';
     const overlay=ui.overlay;
     overlay.dataset.outcome=outcome;
     overlay.style.setProperty('--focus',({einstein:87,tesla:98,hawking:94,schrodinger:95,galileo:94,bohr:86,curie:72,darwin:79,turing:86,newton:84,archimedes:87,mendeleev:88,heisenberg:85,pasteur:86,oppenheimer:88,faraday:84,lovelace:86,alhazen:87,mendel:84,jang:85})[id]+'%');
@@ -1033,9 +1080,12 @@
     by('resultEnglish').textContent=text[1];
     ui.result.textContent=text[0];
     by('resultMeta').textContent=[mode,heroNames[id],clock].join('   /   ');
+    const scoreText=control?' · 블루 '+control.scores[0].toFixed(1)+'초 / 레드 '+control.scores[1].toFixed(1)+'초':'';
+    const summary=battleLabel({arena:arenaId,rule})+scoreText;
     ui['result-detail'].textContent=win==null?'참가자가 나갔거나 연결이 끊겼어요.':
-      watch?'관전이 끝났어요.':!onlineMode?(win?'훈련 상대를 쓰러뜨렸어요.':'훈련 상대에게 쓰러졌어요.'):
-      !keep?'방이 닫혔어요.':'같은 방에서 다시 레디를 눌러 재대결할 수 있어요.';
+      watch||challenge?summary:
+      onlineMode?(keep?summary+' · 방에서 재대결 가능':'방이 닫혔어요.'):
+      win?'훈련 상대를 쓰러뜨렸어요.':'훈련 상대에게 쓰러졌어요.';
     by('resultHome').hidden=onlineMode&&!watch&&!keep;
     by('again').textContent=watch?'공개 방 목록 →':!onlineMode?'다시 도전하기 →':keep?'방으로 돌아가기 →':'메인으로 →';
     const sparks=by('resultSparks');
@@ -1063,16 +1113,19 @@
     if(onlineMode&&!keep)clearRoom();
   }
   // Route around corners with clearance for the character's collision circle.
-  const corners=walls.flatMap(w=>[w.x-23,w.x+w.w+23].flatMap(x=>
-    [w.y-23,w.y+w.h+23].map(y=>({x,y}))));
+  let corners,lanes;
   function walkable(a,b){
     const d=dist(a,b);
     if(d<1)return true;
     return wallDistance(a.x,a.y,(b.x-a.x)/d,(b.y-a.y)/d,d,16)>=d-.01;
   }
-  const lanes=corners.map(a=>corners.map(b=>walkable(a,b)?dist(a,b):Infinity));
-  for(let k=0;k<corners.length;k++)for(const row of lanes)for(let j=0;j<row.length;j++)
-    row[j]=Math.min(row[j],row[k]+lanes[k][j]);
+  function buildRoutes(){
+    corners=walls.flatMap(w=>[w.x-23,w.x+w.w+23].flatMap(x=>
+      [w.y-23,w.y+w.h+23].map(y=>({x,y}))));
+    lanes=corners.map(a=>corners.map(b=>walkable(a,b)?dist(a,b):Infinity));
+    for(let k=0;k<corners.length;k++)for(const row of lanes)for(let j=0;j<row.length;j++)
+      row[j]=Math.min(row[j],row[k]+lanes[k][j]);
+  }
   function waypoint(u,t){
     if(walkable(u,t))return t;
     const ends=corners.map(b=>walkable(b,t)?dist(b,t):Infinity);
@@ -1150,6 +1203,7 @@
       u.goal=enemiesOf(u).sort((a,b)=>score(a)-score(b))[0];
       if(!u.goal)return;
       u.path=waypoint(u,u.goal);
+      if(control)u.capturePath=waypoint(u,points[control.index]);
       u.thinkAt=elapsed+.16;
     }
     const target=u.goal,d=Math.max(1,dist(u,target)),clear=visibleFrom(u.x,u.y,target);
@@ -1190,6 +1244,11 @@
       for(const v of units)if(v!==u&&v.hp>0&&dist(u,v)<54){
         mx+=(u.x-v.x)/28;my+=(u.y-v.y)/28;
       }
+    }
+    if(control&&u.capturePath&&dist(u,points[control.index])>58){
+      const p=u.capturePath,len=Math.max(1,dist(u,p));
+      mx=(p.x-u.x)/len;my=(p.y-u.y)/len;
+      if(len<7)u.thinkAt=0;
     }
     const speed=statsFor(u.character)[1]*(u.buff?1.22:1)*(u.phase?1.45:u.immune?1.2:u.frenzy||(u.character==='archimedes'&&u.armor)?1.35:1)*(u.slow?.48:1)*(grounded(u)?.55:1);
     const k=speed/Math.max(1,Math.hypot(mx,my));
@@ -1250,7 +1309,7 @@
           fire(u);
           if(onlineMode&&window.battleNet)window.battleNet.sendAction('Numpad7',{star:u.starLock?.id,x:Math.round(u.x),y:Math.round(u.y),dx:u.dx,dy:u.dy});
         }
-      }else if(u.isBot&&onlineMode&&canResolveDamage()){
+      }else if(u.isBot&&(onlineMode||challenge)&&canResolveDamage()){
         updateTeammate(u,dt);
       }else if(u.isBot&&!onlineMode){
         const ex=player.x-u.x,ey=player.y-u.y,dist=length(ex,ey);u.dx=ex/dist;u.dy=ey/dist;u.move-=dt;if(u.move<=0){u.strafe=Math.random()<.5?-1:1;u.move=1.2+Math.random()*1.4;}
@@ -1351,20 +1410,24 @@
     }
     punches=punches.filter(p=>p.life>0);
     particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;});particles=particles.filter(p=>p.life>0);
+    if(control&&canResolveDamage()){
+      scorePoint(dt);
+      if(ended)return;
+    }
     if(!onlineMode){
       if(enemy.hp<=0)finish(true);else if(player.hp<=0)finish(false);
     }else if(window.battleNet?.state.isHost){
       const t0=units.some(u=>u.team===0&&u.hp>0),t1=units.some(u=>u.team===1&&u.hp>0);
       if(!t0||!t1){
         const winTeam=t0?0:1;
-        window.battleNet.sendGame({type:'end',winTeam});
+        window.battleNet.sendGame({type:'end',winTeam,control});
         finish(player.team===winTeam);
       }
     }
   }
   function draw(){
     if(window.battle3D && window.battle3D.ready){
-      window.battle3D.render({player,enemy,units,bullets,fields,gases,punch:player.punch,punches,walls,elapsed,ended,intro,flash,motion:motionOn.checked,onlineMode});
+      window.battle3D.render({player,enemy,units,bullets,fields,gases,punch:player.punch,punches,walls,arenaId,palette:arenas[arenaId][2],elapsed,ended,intro,flash,motion:motionOn.checked,onlineMode:onlineMode||!!challenge});
       ctx.clearRect(0,0,W,H);
       const world=window.battle3D.canvas;
       if(mobileRender){
@@ -2140,7 +2203,29 @@
       ctx.fillRect(x+3,20,274*Math.max(0,u.hp)/max,18);
       label(nm+'   '+Math.max(0,Math.ceil(u.hp))+' / '+max,x+140,35,16,'white');
     }
-    if(player.energy===100)label(keyName(layout[7])+'   '+(skillNames[selectedCharacter][3])+' 준비',480,37,19,'#ffe36e');
+    if(control){
+      const {scores,owner,index,remaining}=control,c=['#ffdf65','#56f4e9','#ff6777','#fff'][owner];
+      const ring=(point,color,dashed)=>{
+        const a=project(point,.13),b=project({...point,x:point.x+84},.13),d=project({...point,y:point.y+84},.13);
+        ctx.save();ctx.beginPath();ctx.ellipse(a.x,a.y,Math.abs(b.x-a.x),Math.abs(d.y-a.y),0,0,Math.PI*2);
+        if(!dashed){ctx.strokeStyle='#091831ad';ctx.lineWidth=8;ctx.stroke();}
+        ctx.strokeStyle=color;ctx.lineWidth=dashed?2:4;
+        if(dashed)ctx.setLineDash([6,5]);
+        ctx.stroke();ctx.globalAlpha=dashed?.05:.16;ctx.fillStyle=color;ctx.fill();ctx.restore();
+      };
+      ring(points[index],c,false);
+      if(rule==='relay'&&remaining<3)ring(points[(index+1)%3],'#ffdf65',true);
+      ctx.fillStyle='#08152bea';ctx.fillRect(320,9,320,50);
+      for(const i of [0,1]){
+        const x=330+206*i,tint=i?'#ff6777':'#56f4e9';
+        label(scores[i].toFixed(1)+'초',x+47,35,18,tint);
+        ctx.fillStyle='#40536b';ctx.fillRect(x,44,94,5);
+        ctx.fillStyle=tint;ctx.fillRect(x,44,94*scores[i]/18,5);
+      }
+      label(['거점 대기','블루 점령','레드 점령','경합 중'][owner],480,28,16,c);
+      label(rule==='relay'?Math.ceil(remaining)+'초 뒤 이동':'목표 18초',480,48,13,'white');
+    }
+    if(player.energy===100)label(keyName(layout[7])+'   '+(skillNames[selectedCharacter][3])+' 준비',480,control?79:37,19,'#ffe36e');
     ctx.restore();
     canvas.style.transform=!mobileRender&&shake&&motionOn.checked?'translate('+shake*Math.sin(elapsed*240)+'px,'+shake+'px)':'';
   }
@@ -2512,8 +2597,43 @@
   };
   by('home').onclick=()=>{
     if(onlineMode)clearRoom();
-    reset();title.classList.remove('closed');
+    challenge=null;reset();title.classList.remove('closed');
     document.querySelector('main').inert=true;by('start-game').focus();
+  };
+  function battleLabel(p){
+    return (Object.hasOwn(arenas,p.arena)?arenas[p.arena]:arenas.lab)[0]+' · '+(Object.hasOwn(rules,p.rule)?rules[p.rule]:rules.duel)[0];
+  }
+  function buildPicker(root,initial){
+    root.className='battle-picker';
+    root.innerHTML='<div class="map-tabs"></div><div class="map-info"><svg viewBox="0 0 960 600" aria-hidden="true"></svg><div><select aria-label="승리 조건"></select><small></small></div></div>';
+    const tabs=root.querySelector('.map-tabs'),select=root.querySelector('select');
+    let arena=initial;
+    function preview(){
+      const [,hint,palette]=arenas[arena];
+      for(const button of tabs.children)button.setAttribute('aria-pressed',String(button.dataset.key===arena));
+      const mode=select.value;
+      root.style.setProperty('--map-color',palette[4]);
+      const svg=root.querySelector('svg');
+      svg.style.background=palette[1];
+      svg.innerHTML=arenaWalls(arena,mode).map(([x,y,w,h])=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#fff"/>').join('')+
+        '<circle cx="155" cy="300" r="37" fill="#60ffff"/><circle cx="805" cy="300" r="37" fill="#ff6378"/>'+
+        points.slice(0,mode==='relay'?3:mode==='hold'?1:0).map(p=>'<circle cx="480" cy="'+p.y+'" r="84" stroke="#ffdf68" stroke-width="14" fill="#ffe05444"/>').join('');
+      root.querySelector('small').textContent=hint+' · '+rules[mode][1];
+    }
+    for(const [id,[name]] of Object.entries(arenas)){
+      const button=document.createElement('button');button.type='button';button.dataset.key=id;button.textContent=name;
+      button.onclick=()=>{arena=id;preview();};tabs.append(button);
+    }
+    for(const [id,[name]] of Object.entries(rules))select.add(new Option(name,id));
+    select.onchange=preview;preview();
+    return ()=>({arena,rule:select.value});
+  }
+  const soloSetup=buildPicker(by('soloPicker'),'orbit'),roomSetup=buildPicker(by('roomPicker'),'lab');
+  for(const id of roster)by('opponent').add(new Option(heroNames[id],id));
+  by('challenge').onclick=()=>by('skirmish').showModal();
+  by('launchAI').onclick=()=>{
+    challenge={...soloSetup(),opponent:by('opponent').value||roster[Math.floor(Math.random()*roster.length)]};
+    by('skirmish').close();title.classList.add('closed');document.querySelector('main').inert=false;reset();
   };
   by('showcase').onclick=()=>{
     by('start-game').click();player.energy=100;action('Numpad6');
@@ -2536,7 +2656,7 @@
       const row=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
       row.className='public-row';
       row.dataset.host=r.host;
-      label.textContent=r.name.slice(0,24)+' 님의 방 · '+(r.mode==='3v3'?'3 대 3':'1 대 1')+' · '+r.count+'/'+(r.mode==='3v3'?6:2);
+      label.textContent=r.name.slice(0,24)+' 님의 방 · '+(r.mode==='3v3'?'3 대 3':'1 대 1')+' · '+battleLabel(r)+' · '+r.count+'/'+(r.mode==='3v3'?6:2);
       button.type='button';button.textContent=r.playing?'관전':'입장';
       if(r.playing){label.textContent+=' · 대전 중';button.className='watch';}
       button.onclick=()=>enterRoom(r.code,false,r);
@@ -2594,7 +2714,7 @@
     const isPublic=creator&&by('publicRoom').checked;
     by('lobbyNotice').textContent='방에 연결 중...';
     try{
-      const joined=await net.joinRoom(code,{name:displayName(),character:selectedCharacter,team:creator?0:listed?.nextTeam??1,spectator:spectating,creator,isPublic,aiMask:0,aiCharacters:[],revision:0,ready:false,mode:document.querySelector(".mode-btn.active").dataset.mode});
+      const joined=await net.joinRoom(code,{name:displayName(),character:selectedCharacter,team:creator?0:listed?.nextTeam??1,spectator:spectating,creator,isPublic,...roomSetup(),aiMask:0,aiCharacters:[],revision:0,ready:false,mode:document.querySelector(".mode-btn.active").dataset.mode});
       if(!joined||request!==lobbyRequest)return;
       if(spectating){
         if(!onlineMode){
@@ -2607,7 +2727,7 @@
       }
       by('lobby-connect').hidden=true;by('lobby-room').hidden=false;
       by('roomLabel').textContent=net.state.roomCode;
-      by('roomModeLabel').textContent=matchMode==='3v3'?'3 대 3':'1 대 1';
+      by('roomModeLabel').textContent=(matchMode==='3v3'?'3 대 3':'1 대 1')+' · '+battleLabel(net.state.members[0]||roomSetup());
       if(!net.state.members.some(m=>m.id===net.state.myId))by('lobbyNotice').textContent='참가자 확인 중…';
     }catch(err){if(request===lobbyRequest)clearRoom(err.message||'연결 실패');}
   }
@@ -2728,10 +2848,10 @@
     if(onlineMode||missingTimer||!canStart(net.state))return;
     const roster=makeRoster(net.state.members);
     const host=net.state.members[0];
-    if(host.isPublic)net.advertise({code:net.state.roomCode,host:host.id,name:host.name,mode:matchMode,count:net.state.members.length,playing:true});
+    if(host.isPublic)net.advertise({code:net.state.roomCode,host:host.id,name:host.name,arena:host.arena,rule:host.rule,mode:matchMode,count:net.state.members.length,playing:true});
     nextView=0;
-    net.sendGame({type:'start',mode:matchMode,roster});
-    book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(roster);
+    net.sendGame({type:'start',mode:matchMode,roster,arena:host.arena,rule:host.rule});
+    book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(roster,host);
     net.updateProfile({playing:true,ready:false,revision:host.revision+1});
   };
   function renderRoom({members,hostId,isHost,myId,previousHost}){
@@ -2766,8 +2886,8 @@
       const limit=matchMode==='3v3'?6:2;
       if(members.findIndex(m=>m.id===myId)>=limit)return clearRoom('정원이 찼어요.');
       const blue=members.filter(m=>m.team===0).length;
-      if(isHost&&host.isPublic&&!host.playing)net.advertise({code:net.state.roomCode,host:myId,name:host.name,mode:matchMode,count:members.length,nextTeam:blue>members.length-blue?1:0});
-      by('roomModeLabel').textContent=matchMode==='3v3'?'3 대 3':'1 대 1';
+      if(isHost&&host.isPublic&&!host.playing)net.advertise({code:net.state.roomCode,host:myId,name:host.name,arena:host.arena,rule:host.rule,mode:matchMode,count:members.length,nextTeam:blue>members.length-blue?1:0});
+      by('roomModeLabel').textContent=(matchMode==='3v3'?'3 대 3':'1 대 1')+' · '+battleLabel(host);
       by('lobbyNotice').textContent=(host.isPublic?'공개 방':'비공개 방')+' · '+members.length+'/'+limit+'명';
       const slots=[0,1].map(team=>teamSlots(members,team));
       slots.forEach((s,team)=>drawSeats(team,s,host,myId,isHost));
@@ -2823,7 +2943,7 @@
       if(spectating&&p.id===expectedHost&&p.id===net.state.hostId&&net.state.members[0]?.isPublic&&p.view?.length){
         if(!onlineMode){
           book.close();title.classList.add('closed');document.querySelector('main').inert=false;
-          clearTimeout(watchTimer);reset(p.view);by('watchExit').hidden=false;by('hud').hidden=true;
+          clearTimeout(watchTimer);reset(p.view,p);by('watchExit').hidden=false;by('hud').hidden=true;
         }
         for(const v of p.view){
           const u=units.find(m=>m.id===v.id);if(!u)continue;
@@ -2832,6 +2952,10 @@
         }
       }
       if(ended&&onlineMode)return;
+      if(onlineMode&&control&&p.id===net.state.hostId&&!net.state.isHost&&p.control&&['golems','end'].includes(p.type)){
+        if(Number.isInteger(p.control.index)&&points[p.control.index]&&Array.isArray(p.control.scores)&&
+           p.control.scores.length===2&&p.control.scores.every(Number.isFinite))control=p.control;
+      }
       if(p.type==='golems'&&onlineMode&&!net.state.isHost&&p.id===net.state.hostId){
         for(const [id,x,y,dx,dy,shots,cast] of p.bots||[]){
           const u=units.find(v=>v.isBot&&v.id===id);
@@ -2880,7 +3004,7 @@
       }
       if(p.type==='end'&&spectating&&!onlineMode)return clearRoom('대전이 종료됐어요.');
       if(p.type==='start'&&!onlineMode&&book.open&&p.roster?.some(m=>m.id===net.state.myId)){
-        matchMode=p.mode||'1v1';returnToRoom();book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(p.roster);
+        matchMode=p.mode||'1v1';returnToRoom();book.close();title.classList.add('closed');document.querySelector('main').inert=false;reset(p.roster,p);
       }else if(p.type==='end'&&onlineMode){
         finish(player.team===p.winTeam);
       }

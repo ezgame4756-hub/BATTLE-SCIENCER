@@ -139,8 +139,8 @@
     if (transfer) {
       // All peers use the same join order, excluding observers. Republish the new
       // owner's role so clients joining later also discover the current host.
-      const {mode,isPublic,aiMask,aiCharacters} = former;
-      Object.assign(successor,{creator:true,mode,isPublic,aiMask,aiCharacters,
+      const {mode,isPublic,aiMask,aiCharacters,arena,rule} = former;
+      Object.assign(successor,{creator:true,mode,isPublic,aiMask,aiCharacters,arena,rule,
         revision:former.revision+1,playing:false});
       for (const member of members) member.ready=false;
       if (successor.id === myId) {
@@ -183,8 +183,8 @@
     }
   }
   function publishLobby() {
-    const {mode,isPublic}=members[0];
-    sendEvent('lobby', { mode,isPublic,seats:members.map(({id,team,seat,character,name,ready,readyRevision,aiMask,aiCharacters,revision,playing}) =>
+    const {mode,isPublic,arena,rule}=members[0];
+    sendEvent('lobby', { mode,isPublic,arena,rule,seats:members.map(({id,team,seat,character,name,ready,readyRevision,aiMask,aiCharacters,revision,playing}) =>
       ({id,team,seat,character,name,ready,readyRevision,aiMask,aiCharacters,revision,playing})) });
   }
   function changeSeat(id, patch) {
@@ -257,6 +257,8 @@
         member.ready = seat.ready === true;
         member.readyRevision = seat.readyRevision;
         if (member.id === hostId) {
+          member.arena=payload.arena;
+          member.rule=payload.rule;
           member.revision = seat.revision;
           member.playing = seat.playing === true;
           member.aiMask = seat.aiMask & 63;
